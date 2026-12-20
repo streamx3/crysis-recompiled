@@ -1,0 +1,13 @@
+t14 main thread: ExitThread(5)
+t14 worker: main thread wait=0x00000000 code=5
+t14 worker: order of the main thread's end: T-b-B-A-
+t14 worker: dll_a patt=1 tatt=1 tdet=1 pdet=0
+t14 worker: still running 50 ms after the main thread's end; ExitProcess(21)
+D: detach reserved=1
+D: heap bad=0
+D: file ok=1
+D: detach done
+detach dll_t reserved=1 patt=1 tatt=1 tdet=1 pdet=1
+detach dll_n reserved=1 patt=1 tatt=0 tdet=0 pdet=1
+detach dll_b reserved=1 patt=1 tatt=1 tdet=1 pdet=1 tls: patt=1 tatt=1 tdet=1 pdet=1
+detach dll_a reserved=1 patt=1 tatt=1 tdet=1 pdet=1

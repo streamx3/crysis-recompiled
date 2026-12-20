@@ -1,0 +1,52 @@
+BackupNameAttachment=" Build(6156) Date(20 Dec 2026) Time(05 22 15)"  -- used by backup system
+Log Started at Sunday, December 20, 2026 05:22:15
+Running 32 bit version
+Executable: Z:\path\to\crysis-work\game\Bin32\CrysisHeadlessServer.exe
+FileVersion: 1.1.1.6156
+ProductVersion: 1.1.1.6156
+Using STLport C++ Standard Library implementation
+C1-Launcher Headless Server v7 32-bit
+Main directory: Z:\path\to\crysis-work\game
+Root directory: Z:\path\to\crysis-work\game
+User directory: c:\users\<user>\documents\my games\crysis
+Windows build: 10.0.19045 (real)
+<CPU brand string> [Count: <n>] [Features: MMX SSE SSE2]
+Windows 64 bit (build 6.2.9200)
+System language: English
+Windows Directory: "C:\windows"
+Prerequisites...
+* Installation of KB940105 hotfix required: no! (either not needed or already installed)
+Local time is <time> <date>, system running for <n> minutes
+<n>MB physical memory installed, <n>MB available, <n>MB virtual memory installed, <n> percent of memory in use
+PageFile usage: <n>MB, Working Set: <n>MB, Peak PageFile usage: <n>MB,
+Current display mode is <width>x<height>x32, (Unknown graphics card)
+IBM enhanced (101/102-key) keyboard and 3+ button mouse installed
+Stream Engine Initialization
+Network initialization
+[net] using iocp socket io management
+Physics initialization
+MovieSystem initialization skipped for dedicated server
+Renderer initialization
+Console initialization
+Time initialization
+Font initialization
+AI initialization
+Initializing Animation System
+Initializing 3D Engine
+Script System Initialization
+Entity system initialization
+Initializing AI System
+[PlayerProfiles] Login of user '<user>' successful.
+[PlayerProfiles] Found 1 profiles.
+   Profile 0 : 'default'
+[GameProfiles]: Successfully activated profile 'default' for user '<user>'
+    sv_lanonly = 1 [DUMPTODISK]
+    sv_bind = 127.0.0.1 [REQUIRE_LEVEL_RELOAD]
+    sv_port = 64087 [DUMPTODISK]
+    sv_gs_report = 0 []
+    sv_gs_trackstats = 0 []
+    sv_servername = crdedtest [DUMPTODISK]
+    sv_gamerules = InstantAction []
+[net 03:27:34.006] network hostname: <host>
+[net 03:27:34.007]   ip:127.0.1.1
+*LOADING: Level multiplayer/ia/armada loading time: 23.15 seconds

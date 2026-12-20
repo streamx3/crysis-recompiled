@@ -1,0 +1,205 @@
+# pushf/popf model ring-3 EFLAGS (NT/AC/ID toggle, IOPL 0, bit 1 set) and smsw returns a Windows-like MSW, so CrySystem's CPU detection reaches cpuid; discovery accepts smsw; self-test case
+diff -ruN a/runtime/cpu/cpu.h b/runtime/cpu/cpu.h
+--- a/runtime/cpu/cpu.h
++++ b/runtime/cpu/cpu.h
+@@ -25,7 +25,7 @@
+     uint32_t eflags;       /* flags handed between functions (CRT maths helpers) */
+     uint32_t df;           /* direction flag */
+     uint32_t fs_base;      /* thread information block */
+-    uint32_t eflags_x;     /* EFLAGS.ID and AC as popf left them (the 486 and CPUID checks toggle them) */
++    uint32_t eflags_x;     /* EFLAGS.ID, AC and NT as popf left them (the 286/386/486 and CPUID checks toggle them) */
+     uint32_t mxcsr;        /* the program's SSE control word (the host's has exceptions masked) */
+     __m128 xmm[8];         /* SSE registers (locals x0..x7 in the generated code) */
+     uint64_t mm[8];        /* MMX registers (kept apart from the x87 stack) */
+diff -ruN a/tests/selftest/cases.s b/tests/selftest/cases.s
+--- a/tests/selftest/cases.s
++++ b/tests/selftest/cases.s
+@@ -992,3 +992,53 @@
+         mov ecx, gs
+         mov dx, es
+         ret
++# pushf / popf: the upper flags a ring-3 program can toggle (NT, AC, ID; bit 1 always set), as the
++# CPU-detection code tests them (8086: bits 12-15 stuck at 1; 286: NT/IOPL stuck at 0; 386: AC
++# fixed; 486: ID fixed). Unicorn runs at CPL 0, where popf also changes IOPL and IF, so those are
++# masked out (0x00244cd7 = ID AC NT DF bit1 and the arithmetic flags); smsw: only PE is compared
++# (Unicorn's CR0 is 0x13 here, Windows' 0x80050033)
++case_flags_upper:
++        pushfd
++        pop ebx
++        mov eax, ebx
++        xor eax, 0x00244000
++        push eax
++        popfd
++        pushfd
++        pop eax
++        and eax, 0x00244cd7
++        mov [R + 0], eax
++        push 0
++        popfd
++        pushfd
++        pop ecx
++        and ecx, 0x00244cd7
++        mov [R + 4], ecx
++        pushfw
++        pop ax
++        and ax, 0x0dff                  # (IF: cleared above at the emulator's CPL 0, fixed at 1 at ring 3)
++        push ax
++        popfw
++        pushfw
++        pop dx
++        and edx, 0xf000
++        mov [R + 8], edx
++        or ax, 0x4000
++        push ax
++        popfw
++        pushfw
++        pop dx
++        and edx, 0x4000
++        mov [R + 12], edx
++        push ebx
++        popfd
++        pushfd
++        pop dword ptr [R + 16]
++        and dword ptr [R + 16], 0x00244cd7
++        smsw esi
++        and esi, 1
++        smsw word ptr [R + 20]
++        and dword ptr [R + 20], 1
++        smsw di
++        and edi, 1
++        ret
+diff -ruN a/translator/codegen.py b/translator/codegen.py
+--- a/translator/codegen.py
++++ b/translator/codegen.py
+@@ -1030,15 +1030,19 @@
+             return False
+         if m in ('pushfd', 'pushf'):
+             # the flags as the program sees them: the arithmetic ones, the direction flag, IF and
+-            # the always-one bit (pushf/popf pairs save the direction flag round an inline memset).
++            # the always-one bit (pushf/popf pairs save the direction flag round an inline memset),
++            # and NT, AC and ID as popf left them (c->eflags_x); IOPL reads 0 (ring 3).
+             # pushf (the 0x66 prefix) pushes the low 16 bits only (from pcrecomp)
+             n = 2 if m == 'pushf' else 4
+             E('{ uint32_t v = cf | (pf << 2) | (af << 4) | (zf << 6) | (sf << 7) | (of << 11) | '
+               '(c->df << 10) | 0x202u | c->eflags_x; esp -= %d; W%d(esp, v); }' % (n, 8 * n))
+             return False
+         if m in ('popfd', 'popf'):
+-            # popf (0x66): 16 bits, the upper flags (ID, AC) as they were
+-            rd, n, x = ('R16', 2, '') if m == 'popf' else ('R32', 4, ' c->eflags_x = v & 0x240000u;')
++            # what a ring-3 program can change: the arithmetic flags, DF, and NT (bit 14), AC (18) and
++            # ID (21), which CPU-detection code toggles; IF, IOPL, TF, VM, RF stay (popf ignores IOPL and
++            # IF at CPL 3; TF would single-step, not modelled). popf (0x66): 16 bits, AC and ID kept
++            rd, n, x = ('R16', 2, ' c->eflags_x = (c->eflags_x & ~0x4000u) | (v & 0x4000u);') if m == 'popf' else \
++                ('R32', 4, ' c->eflags_x = v & 0x244000u;')
+             E('{ uint32_t v = %s(esp); esp += %d; cf = v & 1; pf = (v >> 2) & 1; af = (v >> 4) & 1; '
+               'zf = (v >> 6) & 1; sf = (v >> 7) & 1; of = (v >> 11) & 1; c->df = (v >> 10) & 1;%s }' % (rd, n, x))
+             return False   # (ID and AC: what CPU-detection code toggles)
+@@ -1055,6 +1059,15 @@
+               'ebx = (ebx & %s) | r[3]; edx = (edx & %s) | r[2]; ecx = (ecx & %s) | r[1]; '
+               'eax = (eax & %s) | r[0]; }' % ((8 * n, n) + (keep,) * 7))
+             return False
++        if m == 'smsw':
++            # the machine status word (CR0's low bits) a program reads on 64-bit Windows: PE, MP, ET,
++            # NE (0x33); a 32-bit register gets CR0 as Windows sets it (PG, AM, WP too: 0x80050033)
++            d = ops[0]
++            if d[0] == 'r' and self.opsize(d) == 4:
++                E(self.wr(d, '0x80050033u'))
++            else:
++                E(self.wr(('m', 2) + tuple(d[2:]) if d[0] == 'm' else d, '0x0033u'))
++            return False
+         if m == 'cpuid':
+             E('SAVE(); cpu_cpuid(c); LOAD();')
+             return False
+diff -ruN a/translator/discover.py b/translator/discover.py
+--- a/translator/discover.py
++++ b/translator/discover.py
+@@ -18,7 +18,7 @@
+          'lidt', 'sgdt', 'sidt', 'sldt', 'lldt', 'str', 'ltr', 'lar', 'lsl', 'clts', 'invd',
+          'wbinvd', 'rdmsr', 'wrmsr', 'sysenter', 'sysexit', 'syscall', 'sysret', 'aaa', 'aas',
+          'daa', 'das', 'aam', 'aad', 'salc', 'femms', 'retf', 'lcall', 'ljmp', 'int1', 'icebp',
+-         'ud2', 'verr', 'verw', 'smsw', 'lmsw', 'invlpg', 'rsm', 'cmpxchg8b', 'pi2fd', 'pi2fw',
++         'ud2', 'verr', 'verw', 'lmsw', 'invlpg', 'rsm', 'cmpxchg8b', 'pi2fd', 'pi2fw',
+          'ud0', 'ud1', 'fsetpm', 'fneni', 'fndisi'}
+ 
+ # The MMX the translator does (codegen.FuncGen.mmx): a small integer set (a colour blend)
+diff -ruN a/tests/selftest/cases.s b/tests/selftest/cases.s
+--- a/tests/selftest/cases.s
++++ b/tests/selftest/cases.s
+@@ -1042,3 +1042,65 @@
+         smsw di
+         and edi, 1
+         ret
++# the classic processor-class check (written for this test in the well-known pattern): 8086 if
++# flags bits 12-15 cannot be cleared, 286 if they cannot be set, 386 if AC cannot be toggled, 486
++# without CPUID if ID cannot be toggled, else 5 (CPUID available). eax = the class, esi = smsw.PE.
++case_cpu_class:
++        push ebx
++        pushfw
++        pop ax
++        mov cx, ax
++        and ax, 0x0fff
++        push ax
++        popfw
++        pushfw
++        pop ax
++        and ax, 0xf000
++        cmp ax, 0xf000
++        mov eax, 0
++        je 9f
++        smsw esi
++        and esi, 1
++        or cx, 0xf000
++        push cx
++        popfw
++        pushfw
++        pop ax
++        and eax, 0xf000
++        mov eax, 2
++        je 9f
++        pushfd
++        pop eax
++        mov ebx, eax
++        xor eax, 0x40000
++        push eax
++        popfd
++        pushfd
++        pop eax
++        cmp eax, ebx
++        mov eax, 3
++        je 8f
++        push ebx
++        popfd
++        pushfd
++        pop eax
++        mov ebx, eax
++        xor eax, 0x200000
++        push eax
++        popfd
++        pushfd
++        pop eax
++        cmp eax, ebx
++        mov eax, 4
++        je 8f
++        mov eax, 5
++8:      push ebx
++        popfd
++9:      pop ebx
++        mov ecx, 0
++        mov edx, 0
++        mov dword ptr [esp - 4], 0      # (flag images left below the stack pointer: IOPL differs,
++        mov dword ptr [esp - 8], 0      #  the emulator runs at CPL 0)
++        mov dword ptr [esp - 12], 0
++        mov dword ptr [esp - 16], 0
++        ret
+diff -ruN a/translator/discover.py b/translator/discover.py
+--- a/translator/discover.py
++++ b/translator/discover.py
+@@ -96,7 +96,7 @@
+     if m == 'int':
+         return True
+     if m.startswith('p') and m not in ('push', 'pop', 'pushal', 'popal', 'pushaw', 'popaw', 'pushfd',
+-                                       'popfd', 'pause') and m not in simd.MNEMONICS and m not in MMX:
++                                       'popfd', 'pushf', 'popf', 'pause') and m not in simd.MNEMONICS and m not in MMX:
+         return True                      # other MMX / 3DNow!: never run (the CPU the program sees has none)
+     for k, op in enumerate(i.ops):
+         if op[0] == 'r' and op[1] in ('cs', 'ds', 'es', 'ss', 'fs', 'gs', 'cr0', 'dr0'):

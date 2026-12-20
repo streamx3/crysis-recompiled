@@ -1,0 +1,25 @@
+t1 dll_n DisableThreadLibraryCalls=1
+t1 dll_t (static TLS) DisableThreadLibraryCalls=0 error=126
+t1 returning thread: exit code 11
+t1 returning thread: exit code 12
+t1 returning thread: exit code 13
+t1 ExitThread thread: exit code 22
+t1 ExitThread thread: exit code 22
+t1 phase1 dll_a patt=1 tatt=5 tdet=5 pdet=0
+t1 dll_l loaded=1
+t1 order, a thread that returns: A+b+B+T+L+FL-T-b-B-A-
+t1 order, a thread that calls ExitThread: A+b+B+T+L+FL-T-b-B-A-
+t1 order, the end of a thread older than dll_l: FL-T-b-B-A-
+t1 end dll_a patt=1 tatt=9 tdet=8 pdet=0
+t1 end dll_b patt=1 tatt=9 tdet=8 pdet=0
+t1 end dll_b TLS callbacks: patt=1 tatt=9 tdet=8 pdet=0
+t1 end dll_n patt=1 tatt=0 tdet=0 pdet=0
+t1 end dll_t patt=1 tatt=9 tdet=8 pdet=0
+t1 end dll_l patt=1 tatt=3 tdet=3 pdet=0
+t1 main thread TLS value of dll_b=0x00004242
+t1 ExitProcess(3)
+detach dll_l reserved=1 patt=1 tatt=3 tdet=3 pdet=1
+detach dll_t reserved=1 patt=1 tatt=9 tdet=8 pdet=1
+detach dll_n reserved=1 patt=1 tatt=0 tdet=0 pdet=1
+detach dll_b reserved=1 patt=1 tatt=9 tdet=8 pdet=1 tls: patt=1 tatt=9 tdet=8 pdet=1
+detach dll_a reserved=1 patt=1 tatt=9 tdet=8 pdet=1

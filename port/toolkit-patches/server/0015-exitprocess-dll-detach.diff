@@ -1,0 +1,155 @@
+runtime: ExitProcess (and the console control default handler) stops the other guest threads and sends DLL_PROCESS_DETACH to every started DLL, last started first, as Windows; watchdog 10 s
+--- a/runtime/win32/main.c
++++ b/runtime/win32/main.c
+@@ -1023,10 +1023,45 @@
+     _exit(status);
+ }
+ 
+-/* ExitProcess from a thread of the program (the console control default handler) */
++static void loader_enter(void);
++static void loader_leave(void);
++/* EXITPROCESS, as Windows (LdrShutdownProcess): the other guest threads stop for good (sync.c
++   threads_stop_others), then every started DLL gets DLL_PROCESS_DETACH, last started first, with
++   lpReserved = 1 (the process is ending), its TLS callbacks before its DllMain; then the program's TLS
++   callbacks; all under the loader lock; then the runtime's exit work (game_exit). A second ExitProcess
++   during this (a DllMain calling it) ends the process at once. A watchdog ends the process if the
++   detach work has not finished in 10 s (a stopped thread holding a lock a DllMain then waits for: the
++   same deadlock Windows can have), saying so in the log. */
++static int module_attach_order[64], nattach_order;
++static volatile int detaching;
++static void *detach_watchdog(void *arg)
++{
++    sleep(10);
++    LOG(LOG_ALWAYS, "DLL_PROCESS_DETACH did not finish in 10 s (a stopped thread holds a lock?): exiting with "
++        "code %d without the rest", (int)(intptr_t)arg);
++    game_exit((int)(intptr_t)arg);
++    return NULL;
++}
+ void process_exit_detach(CPU *c, int code)
+ {
+-    (void)c;
++    if (__atomic_exchange_n(&detaching, 1, __ATOMIC_ACQ_REL))
++        game_exit(code);
++    extern int threads_stop_others(void);
++    int n = threads_stop_others();
++    LOG(LOG_ALWAYS, "ExitProcess(%d): %d other thread(s) stopped; DLL_PROCESS_DETACH, last started first", code, n);
++    pthread_t w;
++    pthread_create(&w, NULL, detach_watchdog, (void *)(intptr_t)code);
++    loader_enter();
++    for (int k = nattach_order - 1; k >= 0; k--) {
++        const ModuleEntry *m = &module_table[module_attach_order[k]];
++        tls_callbacks(c, m, 0);
++        if (m->entry) {
++            uint32_t r = guest_call(c, m->entry, 3, m->base, 0u, 1u);
++            LOG(LOG_ALWAYS, "%s detached (%u)", m->name, r);
++        }
++    }
++    tls_callbacks(c, &module_table[0], 0);
++    loader_leave();
+     game_exit(code);
+ }
+ 
+@@ -1143,6 +1178,8 @@
+         return;
+     }
+     module_attached[i] = 1;
++    if (nattach_order < 64)
++        module_attach_order[nattach_order++] = i;    /* (the detach order, reversed) */
+     tls_callbacks(c, m, 1);             /* its TLS callbacks first, as Windows */
+     if (!m->entry) {
+         loader_leave();
+--- a/runtime/win32/sync.c
++++ b/runtime/win32/sync.c
+@@ -74,6 +74,7 @@
+ typedef struct { int manual, signalled; } Event;
+ typedef struct { CPU *owner; int count, abandoned; } Mutex;   /* abandoned: its owner ended holding it */
+ struct Thread {
++    Thread *all_next;                   /* every guest thread made here (threads_stop_others) */
+     pthread_t pt;
+     CPU *cpu;
+     uint32_t start, param, exit_code;
+@@ -81,6 +82,8 @@
+     int suspended;                      /* CREATE_SUSPENDED: waits for ResumeThread before starting */
+ };
+ 
++static void thread_listed(Thread *t);
++
+ static int signalled_locked(uint32_t h, CPU *self)
+ {
+     switch (handle_type(h)) {
+@@ -561,6 +564,7 @@
+     t->cpu->thread = t;
+     t->param = ev;
+     handle_new(H_THREAD, t);
++    thread_listed(t);
+     pthread_attr_t at;
+     pthread_attr_init(&at);
+     pthread_attr_setstacksize(&at, 8 << 20);
+@@ -588,6 +592,7 @@
+         pthread_mutex_unlock(&klock);
+     }
+     uint32_t h = handle_new(H_THREAD, t);
++    thread_listed(t);
+     if (ARG(5))
+         W32(ARG(5), R32(t->cpu->fs_base + 0x24));
+     LOG(LOG_THREAD, "CreateThread(start=%08x, param=%08x, stack=%x) -> %x (thread %d)",
+@@ -766,7 +771,46 @@
+     return 0;
+ }
+ 
+-void sync_init(void) {}
++/* Every guest thread but the caller stops for good, as Windows' ExitProcess terminates the process's
++   other threads before DLL_PROCESS_DETACH (NtTerminateProcess(NULL)): each is sent a signal whose
++   handler never returns (a thread blocked in a wait or a socket call stops there too). Host threads
++   (the net reactor, the Ctrl+C thread) are not guest threads and keep running, as the kernel's work
++   does on Windows. Like Windows, a thread stopped while holding a lock keeps it. */
++static Thread *all_threads;
++static pthread_t main_pt;
++static void park_signal(int sig)
++{
++    (void)sig;
++    for (;;)
++        pause();
++}
++static void thread_listed(Thread *t)
++{
++    pthread_mutex_lock(&klock);
++    t->all_next = all_threads;
++    all_threads = t;
++    pthread_mutex_unlock(&klock);
++}
++int threads_stop_others(void)
++{
++    struct sigaction sa;
++    memset(&sa, 0, sizeof sa);
++    sa.sa_handler = park_signal;
++    sigemptyset(&sa.sa_mask);
++    sigaction(SIGRTMIN + 7, &sa, NULL);
++    pthread_t self = pthread_self();
++    int n = 0;
++    pthread_mutex_lock(&klock);
++    for (Thread *t = all_threads; t; t = t->all_next)
++        if (!t->finished && t->cpu && !pthread_equal(t->pt, self) && pthread_kill(t->pt, SIGRTMIN + 7) == 0)
++            n++;
++    pthread_mutex_unlock(&klock);
++    if (!pthread_equal(main_pt, self) && pthread_kill(main_pt, SIGRTMIN + 7) == 0)
++        n++;
++    return n;
++}
++
++void sync_init(void) { main_pt = pthread_self(); }
+ 
+ /* In a forked child (the register audit's, fncheck's): the critical sections the forking thread
+    held still name its kernel thread id as their owner, and the child's thread has another, so
+--- a/runtime/win32/kernel32.c
++++ b/runtime/win32/kernel32.c
+@@ -262,7 +262,8 @@
+ 
+ API(KERNEL32, ExitProcess, 1)
+ {
+-    game_exit((int)ARG(0));
++    extern void process_exit_detach(CPU *c, int code) __attribute__((noreturn));
++    process_exit_detach(c, (int)ARG(0));    /* (DLL_PROCESS_DETACH first, as Windows: main.c) */
+ }
+ 
+ API(KERNEL32, GetCurrentProcess, 0) { return 0xffffffffu; }

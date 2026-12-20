@@ -1,0 +1,44 @@
+runtime: the two other places where generated code reaches host code that takes a lock outside the depth count now count themselves in: icall's memory query before a call of something that is no code (mem_lock), and eh_resume's log line (the log lock, with --log api); runtime.h's rule text names them
+diff -ruN a/runtime/win32/eh.c b/runtime/win32/eh.c
+--- a/runtime/win32/eh.c
++++ b/runtime/win32/eh.c
+@@ -65,6 +65,8 @@
+             continue;                    /* a callee being abandoned */
+         for (const uint32_t *p = f->at; *p; p++)
+             if (*p == target) {
++                rt_enter();              /* (reached from generated code too, icall / ijump / nonlocal_jump at
++                                            rt_depth 0: the log line is host code; the count is set below) */
+                 LOG(LOG_API, "%s: going on at %08x (esp %08x, ebp %08x)", why, target, esp, ebp);
+                 eh_top = f;
+                 f->target = target;
+diff -ruN a/runtime/win32/main.c b/runtime/win32/main.c
+--- a/runtime/win32/main.c
++++ b/runtime/win32/main.c
+@@ -415,7 +415,11 @@
+        jmp WindowProc): the window procedure gets the object for the window handle, as the thunk
+        would (from penguins-native: Penguins! writes C7 44 24 04 <this> E9 <rel32>) */
+     extern uint32_t vm_query_base(uint32_t addr);
+-    if (vm_query_base(t) && R32(t) == 0x042444c7u && R8(t + 8) == 0xe9) {
++    rt_enter();                         /* (the query takes the memory lock; icall is called from generated
++                                           code, outside the runtime: runtime.h "process stop") */
++    int atl = vm_query_base(t) && R32(t) == 0x042444c7u && R8(t + 8) == 0xe9;
++    rt_leave();
++    if (atl) {
+         W32(c->esp + 4, R32(t + 4));
+         icall(c, t + 13 + R32(t + 9));
+         return;
+diff -ruN a/runtime/win32/runtime.h b/runtime/win32/runtime.h
+--- a/runtime/win32/runtime.h
++++ b/runtime/win32/runtime.h
+@@ -59,7 +59,10 @@
+      a critical section of the program), a wait on a condition variable through rt_cond_wait /
+      rt_cond_timedwait, a call back into the program (guest_callv), or rt_stop_point().
+    Code of the runtime that takes a lock on a thread of the program outside a HOSTFN (a hand-written
+-   w_ function, a link-time wrapper) brackets itself with rt_enter / rt_leave.
++   w_ function, a link-time wrapper) brackets itself with rt_enter / rt_leave. So do the paths the
++   generated code reaches outside any HOSTFN: the fatal-error report and the crash handler (main.c
++   fatal, on_signal: they count in and end the process), icall's memory query before a call of
++   something that is no code, and eh_resume's log line (eh.c).
+    Not covered: the Direct3D 8/9 bridges' own HOSTFN / METHOD (d3d8_bridge.h, d3d9_bridge.h) and the
+    threads of timeSetEvent (winmm.c), which run the program's callbacks on host threads the stop does
+    not know: a port that uses them and exits through ExitProcess with other threads alive has the

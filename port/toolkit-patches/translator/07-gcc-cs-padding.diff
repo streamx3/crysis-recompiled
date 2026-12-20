@@ -1,0 +1,13 @@
+# discovery accepts GCC's cs:-prefixed lea padding (lea esi, cs:[esi+eiz])
+diff -ruN a/translator/discover.py b/translator/discover.py
+--- a/translator/discover.py
++++ b/translator/discover.py
+@@ -106,6 +106,8 @@
+                 continue                 # storing a selector (MSVC context capture, __report_gsfailure)
+             return True
+         if op[0] == 'm' and op[2] not in (None, 'fs', 'ds', 'ss', 'es'):
++            if op[2] == 'cs' and m == 'lea':
++                continue                 # GCC's alignment padding `lea esi, cs:[esi+eiz]` (2e 8d b4 26 ..): lea ignores the segment
+             return True
+     return False
+ 

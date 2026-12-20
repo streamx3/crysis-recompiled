@@ -1,0 +1,37 @@
+# Toolkit diffs in application order, on top of AntiStatic-Recomp-Toolkit commit
+# d25ba47b3aed5440857643c29218168aae4fb567 (https://github.com/AntAir267/AntiStatic-Recomp-Toolkit).
+# One line per diff: path (relative to this folder), then a short description. Applied with patch -p1.
+# Lines starting with '#' and empty lines are ignored by apply_series.sh.
+translator/01-pause.diff                     translator: pause as a spin-wait hint instead of a stop
+translator/02-lock-rmw.diff                  translator: lock-prefixed read-modify-write on memory as host atomics
+translator/03-sse3-fisttp-movddup.diff       translator: SSE3 fisttp and movddup
+translator/04-sreg-stores.diff               translator: segment-register stores with the WoW64 selector values
+translator/05-flags-smsw.diff                translator: ring-3 EFLAGS for pushf/popf, smsw, so CPU detection reaches cpuid
+translator/06-regjump-switches.diff          translator: switches through register jumps, JUMP_TABLES, warnings for unresolved jumps
+translator/07-gcc-cs-padding.diff            translator: GCC's cs:-prefixed lea padding
+translator/08-wine-frame-switch-jumps.diff   translator: non-local jumps of Wine's msvcr80
+translator/09-eh-resume-places.diff          translator: catch/__except continuations walked as code of their function
+translator/10-tls-loadlibrary.diff           runtime: static TLS for DLLs loaded with LoadLibrary
+winapi/0003-cmdline-passthrough.diff         runtime: host command line passed through to the program
+winapi/0004-console-output-to-host.diff      runtime: console output to the host's stdout/stderr
+server/0005-module-dir.diff                  runtime: --modules DIR (patched module images outside the game folder)
+server/0006-fxam-empty.diff                  runtime/cpu: fxam reports an empty stack top as empty
+server/0007-version-info-modules.diff        runtime: GetFileVersionInfo reads the version block of any translated module
+server/0008-folder-handles.diff              runtime: CreateFile opens folders with FILE_FLAG_BACKUP_SEMANTICS
+server/0009-heapvalidate.diff                runtime: HeapValidate checks the block against the heap
+server/0010-selftest-fxam-empty.diff         self-test: case for the fxam empty-stack rule
+server/0011-step1-verifier-fixes.diff        runtime: cached game-folder listings, SetFileAttributes, DisableThreadLibraryCalls, console control handlers
+server/0012-loader-lock.diff                 runtime: loader lock around DllMain and TLS callbacks, as Windows
+server/0013-translator-proposed-11-14.diff   translator/runtime: four fixes from the independent translator check
+server/0014-cpu-model-host.diff              runtime: option cpu = host|p3 (host vendor, brand, count; MMX SSE SSE2)
+server/0015-exitprocess-dll-detach.diff      runtime: ExitProcess stops other threads and sends DLL_PROCESS_DETACH
+server/0016-kernel32-version-resource.diff   runtime: version resource of the kernel32 stand-in (XP SP3 5.1.2600.5512)
+server/0017-simplified-marks.diff            runtime: SIMPLIFIED marks on functions that succeed without the full work
+server/0018-fpu-weak-cpu-model.diff          runtime/cpu: weak references so the self-test links fpu.c alone
+server/0019-exitprocess-thread-stop.diff     runtime: ExitProcess stops other threads only outside host locks, waits for each; abandoned locks
+server/0020-dll-thread-detach.diff           runtime: DLL_THREAD_DETACH at a thread's normal end; attach in started order, detach reversed
+server/0021-error-report-in-runtime.diff     runtime: the fatal-error report and the crash handler count themselves into the runtime
+server/0022-watchdog-no-lock.diff            runtime: the ExitProcess watchdog takes no lock, blocks signals, sleeps its full 10 s
+server/0023-depth0-host-code.diff            runtime: icall's memory query and eh_resume's log line count themselves into the runtime
+server/0024-thread-end-last-thread.diff      runtime: ExitThread on the first thread ends that thread only; the last thread's end is ExitProcess
+server/0025-startup-loader-lock.diff         runtime: start-up holds the loader lock until the start-up DLLs are started

@@ -1,0 +1,46 @@
+self-test: case_x87_fxam_empty (fxam on empty and loaded registers, the _CIpow spill loop): fails without 0006 (ecx 8, C3 clear), passes with it
+diff -ruN '--exclude=__pycache__' tests/selftest/cases.s ../toolkit/tests/selftest/cases.s
+--- a/tests/selftest/cases.s
++++ b/tests/selftest/cases.s
+@@ -1024,6 +1024,41 @@
+         movddup xmm3, xmm3
+         movupd [R + 48], xmm3
+         ret
++# fxam on an empty register (C3 C2 C0 = 1 0 1; C1 is compared too: the sign of the register's old contents
++# is not defined after fninit, so only 0x4500 is kept), on a loaded one, and the spill loop of Wine's
++# msvcr80 _CIpow & co: store ST(0) until fxam says empty (3 values -> 3 stores)
++case_x87_fxam_empty:
++        fninit
++        fxam
++        fnstsw ax
++        and eax, 0x4500
++        mov dword ptr [R + 0], eax
++        fld qword ptr [S + 0x100]
++        fxam
++        fnstsw ax
++        and eax, 0x4500
++        mov dword ptr [R + 4], eax
++        fstp qword ptr [R + 8]
++        fxam
++        fnstsw ax
++        and eax, 0x4500
++        mov dword ptr [R + 16], eax
++        fld1
++        fldz
++        fld qword ptr [S + 0x108]
++        xor ecx, ecx
++1:      fxam
++        fnstsw ax
++        and ax, 0x4500
++        cmp ax, 0x4100
++        je 2f
++        fstp qword ptr [ecx * 8 + R + 24]
++        inc ecx
++        cmp ecx, 8
++        jb 1b
++2:      mov dword ptr [R + 96], ecx
++        xor eax, eax
++        ret
+ # segment-register stores: the selectors of a WoW64 program (cs 0x23, ds/es/ss/gs 0x2b, fs 0x53).
+ # The emulator is given ds/es/fs/gs (run.py); cs and ss are checked on the translation by stress/.
+ case_sreg_store:

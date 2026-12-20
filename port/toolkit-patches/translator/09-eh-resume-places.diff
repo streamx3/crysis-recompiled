@@ -1,0 +1,59 @@
+# catch/__except continuations are walked as code of the function that registers them (reached only through the catch)
+diff -ruN a/translator/discover.py b/translator/discover.py
+--- a/translator/discover.py
++++ b/translator/discover.py
+@@ -177,7 +177,7 @@
+ 
+ class Discovery:
+     def __init__(self, pe, dec, imports_by_iat, noreturn_imports=(), extra_entries=(),
+-                 jt_override=None, not_entries=(), forced_noreturn=()):
++                 jt_override=None, not_entries=(), forced_noreturn=(), resume_places=None):
+         self.pe, self.dec = pe, dec
+         self.iat = imports_by_iat
+         self.noreturn_imports = set(noreturn_imports)
+@@ -185,6 +185,11 @@
+         self.jt_override = jt_override or {}
+         self.not_entries = set(not_entries)
+         self.forced_noreturn = set(forced_noreturn)   # functions known never to return
++        # exception registration (handler stub / scope table, pushed or moved as an immediate) ->
++        # the places its catch / __except goes on at (eh.py): code of the function that registers it,
++        # even when no normal path reaches it (a try block that always throws, or calls a function
++        # that never returns)
++        self.resume_places = resume_places or {}
+         self.noreturn = set(self.forced_noreturn)
+         self.table_ends = set()          # first byte after each jump table / index table in code
+         self.log = []
+@@ -525,6 +530,10 @@
+                                              for k in range(a + 1, i.next - 3)):
+                             continue
+                         f.code_imms.add(op[1])
++            if self.resume_places and m in ('push', 'mov') and i.ops and i.ops[-1][0] == 'i':
++                # (a place that is a function of its own, an SEH __except block, stays one: no tail here)
++                todo.extend(t for t in sorted(self.resume_places.get(i.ops[-1][1], ()))
++                            if dec.in_text(t) and t != entry and t not in known)
+             for s in succ:
+                 if s != entry and s in known:
+                     if s == nxt:
+diff -ruN a/translator/recomp.py b/translator/recomp.py
+--- a/translator/recomp.py
++++ b/translator/recomp.py
+@@ -362,7 +362,8 @@
+ 
+     t0 = time.time()
+     disc = Discovery(img, dec, {va: n for va, (d, n) in host.items()}, cfg.NORETURN_IMPORTS,
+-                     cfg.EXTRA_ENTRIES, cfg.JUMP_TABLES, cfg.NOT_ENTRIES, forced)
++                     cfg.EXTRA_ENTRIES, cfg.JUMP_TABLES, cfg.NOT_ENTRIES, forced,
++                     resume_places=eh_places)
+     funcs = disc.run(sorted(seeds), cands)
+     # CODE_SECTION_POINTERS (build config, from nitronic-native): code pointers a code section
+     # holds in its own data. Microsoft's runtime DLLs keep read-only data in .text (vtables, the C
+@@ -402,7 +403,8 @@
+             cands |= more
+             print("code pointers in code sections' data: %d more candidates" % len(more))
+             disc = Discovery(img, dec, {va: n for va, (d, n) in host.items()}, cfg.NORETURN_IMPORTS,
+-                             cfg.EXTRA_ENTRIES, cfg.JUMP_TABLES, cfg.NOT_ENTRIES, forced)
++                             cfg.EXTRA_ENTRIES, cfg.JUMP_TABLES, cfg.NOT_ENTRIES, forced,
++                     resume_places=eh_places)
+             funcs = disc.run(sorted(seeds), cands)
+     errs = [(e, a, msg) for e, f in funcs.items() for a, msg in f.errors]
+     print('discovery: %d functions, %d instructions, %d errors (%.1fs)' % (

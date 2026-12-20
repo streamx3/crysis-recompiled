@@ -1,0 +1,127 @@
+# SSE3 fisttp m16/m32/m64 (host fisttp via cpu.h fpu_istt16/32 and fpu_ftol) and movddup (from bakeoff crt patches, reviewed); self-test cases
+diff -ruN a/runtime/cpu/cpu.h b/runtime/cpu/cpu.h
+--- a/runtime/cpu/cpu.h
++++ b/runtime/cpu/cpu.h
+@@ -187,6 +187,9 @@
+ static inline int64_t fpu_ist64(f80 v) { int64_t r; __asm__("fistpll %0" : "=m"(r) : "t"(v) : "st"); return r; }
+ /* truncating store whatever the rounding mode (SSE3): what _ftol does with its fldcw pair */
+ static inline int64_t fpu_ftol(f80 v) { int64_t r; __asm__("fisttpll %0" : "=m"(r) : "t"(v) : "st"); return r; }
++/* fisttp m16 / m32 (SSE3): the same truncating store at 16 and 32 bits (integer indefinite on overflow) */
++static inline int16_t fpu_istt16(f80 v) { int16_t r; __asm__("fisttps %0" : "=m"(r) : "t"(v) : "st"); return r; }
++static inline int32_t fpu_istt32(f80 v) { int32_t r; __asm__("fisttpl %0" : "=m"(r) : "t"(v) : "st"); return r; }
+ static inline f80 fpu_fsqrt(f80 v) { __asm__("fsqrt" : "+t"(v)); return v; }
+ static inline f80 fpu_fabs(f80 v) { __asm__("fabs" : "+t"(v)); return v; }
+ static inline f80 fpu_frndint(f80 v) { __asm__("frndint" : "+t"(v)); return v; }
+diff -ruN a/tests/selftest/cases.s b/tests/selftest/cases.s
+--- a/tests/selftest/cases.s
++++ b/tests/selftest/cases.s
+@@ -921,3 +921,60 @@
+         lock btc dword ptr [S + 0x20], esi
+         FL 20
+         ret
++# SSE3 fisttp m16/m32/m64 (truncating store whatever the rounding mode) and movddup
++case_sse3_fisttp:
++        fld qword ptr [S + 0x100]
++        fisttp word ptr [R + 0]
++        fld qword ptr [S + 0x108]
++        fisttp dword ptr [R + 4]
++        fld qword ptr [S + 0x110]
++        fisttp qword ptr [R + 8]
++        fld dword ptr [S + 0x200]
++        fchs
++        fisttp dword ptr [R + 16]
++        push 0x0b7f                     # rounding up: fisttp still truncates
++        fldcw [esp]
++        fld qword ptr [S + 0x118]
++        fisttp dword ptr [R + 20]
++        fld qword ptr [S + 0x120]
++        fisttp qword ptr [R + 24]
++        fld dword ptr [S + 0x204]
++        fisttp word ptr [R + 32]
++        mov dword ptr [esp], 0x037f
++        fldcw [esp]
++        add esp, 4
++        mov dword ptr [esp - 4], 0
++        ret
++# overflow: the integer indefinite (0x8000, 0x80000000, 0x8000000000000000). Only negative overflow
++# at 32 and 64 bits: Unicorn saturates a positive overflow to 0x7fffffff / 0x7fff...f, where a real CPU
++# (and the translation, which runs the host's fisttp) stores the indefinite (seen in the first run of
++# this case: logs/selftest-sse3-first.log in port/translator)
++case_sse3_fisttp_ovf:
++        fild dword ptr [S + 0x00]
++        fisttp word ptr [R + 0]
++        fild dword ptr [S + 0x04]
++        fld st(0)
++        fmulp st(1), st
++        fchs
++        fisttp dword ptr [R + 4]
++        fild dword ptr [S + 0x08]
++        fld st(0)
++        fmulp st(1), st
++        fld st(0)
++        fmulp st(1), st
++        fchs
++        fisttp qword ptr [R + 8]
++        fild word ptr [S + 0x0c]
++        fisttp word ptr [R + 16]
++        ret
++case_sse3_movddup:
++        movddup xmm0, qword ptr [S + 0x100]
++        movupd [R + 0], xmm0
++        movsd xmm1, qword ptr [S + 0x108]
++        movddup xmm2, xmm1
++        movupd [R + 16], xmm2
++        movddup xmm3, qword ptr [S + 0x13]
++        movupd [R + 32], xmm3
++        movddup xmm3, xmm3
++        movupd [R + 48], xmm3
++        ret
+diff -ruN a/translator/codegen.py b/translator/codegen.py
+--- a/translator/codegen.py
++++ b/translator/codegen.py
+@@ -1824,10 +1824,12 @@
+                 if reg == 0: E('FPUSH((f80)(int32_t)R32(%s));' % ea); return False
+                 if reg == 2: E('W32(%s, (uint32_t)fpu_ist32(ST(0)));' % ea); return False
+                 if reg == 3: E('W32(%s, (uint32_t)fpu_ist32(ST(0))); FPOP();' % ea); return False
++                if reg == 1: E('W32(%s, (uint32_t)fpu_istt32(ST(0))); FPOP();' % ea); return False   # fisttp m32 (SSE3)
+                 if reg == 5: E('FPUSH(RF80(%s));' % ea); return False
+                 if reg == 7: E('WF80(%s, ST(0)); FPOP();' % ea); return False
+             if op == 0xdd:
+                 if reg == 0: E('FPUSH(%s);' % step('(f80)RF64(%s)' % ea)); return False
++                if reg == 1: E('W64(%s, (uint64_t)fpu_ftol(ST(0))); FPOP();' % ea); return False   # fisttp m64 (SSE3)
+                 if reg == 2: E('WF64T(0x%x, %s, (double)ST(0));' % (i.addr, ea)); return False
+                 if reg == 3: E('WF64T(0x%x, %s, (double)ST(0)); FPOP();' % (i.addr, ea)); return False
+                 if reg == 4: E('fpu_rstor(c, %s);' % ea); return False
+@@ -1835,6 +1837,7 @@
+                 if reg == 7: E('W16(%s, fpu_sw(c));' % ea); return False
+             if op == 0xdf:
+                 if reg == 0: E('FPUSH((f80)(int16_t)R16(%s));' % ea); return False
++                if reg == 1: E('W16(%s, (uint16_t)fpu_istt16(ST(0))); FPOP();' % ea); return False   # fisttp m16 (SSE3)
+                 if reg == 2: E('W16(%s, (uint16_t)fpu_ist16(ST(0)));' % ea); return False
+                 if reg == 3: E('W16(%s, (uint16_t)fpu_ist16(ST(0))); FPOP();' % ea); return False
+                 if reg == 4: E('fpu_fbld(c, %s);' % ea); return False
+diff -ruN a/translator/simd.py b/translator/simd.py
+--- a/translator/simd.py
++++ b/translator/simd.py
+@@ -53,7 +53,7 @@
+           'psrlw': 'srl_epi16', 'psrld': 'srl_epi32', 'psrlq': 'srl_epi64',
+           'psraw': 'sra_epi16', 'psrad': 'sra_epi32'}
+ SSE2_FP = (set(SD_ARITH) | set(PD_ARITH) |
+-           {'sqrtsd', 'sqrtpd', 'movsd', 'movapd', 'movupd', 'movntpd', 'movlpd', 'movhpd',
++           {'movddup', 'sqrtsd', 'sqrtpd', 'movsd', 'movapd', 'movupd', 'movntpd', 'movlpd', 'movhpd',
+             'movmskpd', 'shufpd', 'comisd', 'ucomisd', 'cvtss2sd', 'cvtsd2ss', 'cvtsi2sd',
+             'cvtsd2si', 'cvttsd2si', 'cvtdq2pd', 'cvtpd2dq', 'cvttpd2dq', 'cvtps2pd', 'cvtpd2ps',
+             'cvtpi2pd', 'cvtpd2pi', 'cvttpd2pi', 'pslldq', 'psrldq', 'pshufhw', 'pshuflw',
+@@ -363,6 +363,12 @@
+             E(self.put_pd(ops[0], '_mm_cmp%s_%s(%s, %s)' % (m[3:-2], kind, self.pd(ops[0]),
+                                                              self.pd(ops[1], 8 if kind == 'sd' else None))))
+             return False
++        if m == 'movddup':              # SSE3: the low double into both halves
++            if self.is_x(ops[1]):
++                E(self.put_pd(ops[0], '_mm_unpacklo_pd(%s, %s)' % (self.pd(ops[1]), self.pd(ops[1]))))
++            else:
++                E(self.put_pd(ops[0], '_mm_load1_pd((const double *)GP(%s))' % self.ea(ops[1])))
++            return False
+         if m == 'movsd':
+             if self.is_x(ops[0]) and self.is_x(ops[1]):
+                 E(self.put_pd(ops[0], '_mm_move_sd(%s, %s)' % (self.pd(ops[0]), self.pd(ops[1]))))

@@ -52,7 +52,20 @@ same build.
   instruction where pcrecomp continues with a wrong result. AntiStatic also translated 16
   game modules in one run (53,154 functions; all 401 files compile; not linked or run).
   Decision: build on AntiStatic, Linux first; first target the 32-bit headless server.
-- Not done: a native build that runs any game module other than `ijl15.dll`, a warm-cache
+- Native server: the 32-bit headless server (17 modules, 57,268 functions translated,
+  Wine's C runtime included) runs as a native Linux x86-64 program, with no game function
+  replaced. It boots, loads `multiplayer/ia/armada` (about 1.1 s alone, measured with the round-2 binary; 1.6 to 13.6 s with
+  4 servers at a time on a machine loaded by other jobs) and shuts down through the Windows
+  console-control path. The published state is the fourth round of the server work: in its
+  last series 30 of 30 boots loaded the map with 0 crashes, and its independent check booted
+  it 172 times: all ended with host status 0, and every stop after the level was loaded
+  detached all 16 DLLs, but 2 of the 121 stopped during start-up or level load were ended by
+  the 10 s watchdog (attributed to the game's own spin lock) and 15 by the abandoned-critical-section rule.
+  The earlier 52-of-52 independent check was of the round-2 binary. Known faults that remain
+  are listed in the port README. No client has connected yet. How to build it from your own copy:
+  [port/README.md](port/README.md). Write-up:
+  [docs/experiments/2026-12-native-server.md](docs/experiments/2026-12-native-server.md).
+- Not done: a native build of the game client (renderer, sound, input), a warm-cache
   re-run of the 64-bit DX9 benchmark at the baseline resolution, the in-game resolution list.
 
 Details and all numbers: [docs/experiments/2026-12-baseline-and-lift.md](docs/experiments/2026-12-baseline-and-lift.md).
@@ -79,6 +92,8 @@ Apple Silicon Mac (memory layout, x87 and SSE under Rosetta 2, speed):
     experiments/runtime-bakeoff/  host-side harnesses, shims and toolkit diffs of the runtime bake-off
     scripts/mac/            one-command host test for an Apple Silicon Mac (also runs on Linux)
     results/mac-test/       results of that test, one folder per run
+    port/                   native Linux build of the 32-bit headless server: build config, toolkit diffs,
+                            host code, scripts, test suites (see port/README.md)
 
 ## Reproducing the Proton baseline
 

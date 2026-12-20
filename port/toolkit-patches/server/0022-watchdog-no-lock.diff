@@ -1,0 +1,86 @@
+runtime: the ExitProcess watchdog ends the process without taking any lock (two lines written with write(), then _exit; no log lock, no stdio, no exit work), blocks signals on its thread and sleeps its full 10 s even if the sleep is ended early (a SIGINT delivered to it made it fire in the middle of the detach calls)
+diff -ruN a/runtime/win32/main.c b/runtime/win32/main.c
+--- a/runtime/win32/main.c
++++ b/runtime/win32/main.c
+@@ -1001,14 +1001,15 @@
+    "exited with code"). So a real run tells the launcher 0; --test runs keep the game's code (the
+    checks compare it), as does a port with PORT_KEEP_EXIT_CODE. The log says the game's either way.
+    A crash, the runtime's fatal() (2) and FatalExit keep theirs. */
+-void game_exit(int code)
++static int game_exit_status(int code)
+ {
+ #ifdef PORT_KEEP_EXIT_CODE
+-    exit_as(code, code);
++    return code;
+ #else
+-    exit_as(code, deterministic ? code : 0);
++    return deterministic ? code : 0;
+ #endif
+ }
++void game_exit(int code) { exit_as(code, game_exit_status(code)); }
+ 
+ /* One thread does the exit work; one that exits meanwhile waits here for good (the first ends the
+    process), and exit work that exits again ends at once. "program exited ..." is the log's last
+@@ -1068,17 +1069,57 @@
+ static int module_attach_order[64], nattach_order;
+ static int exit_code_now, exit_detached;
+ typedef struct { int code; pthread_t by; } ExitWatch;
++/* A log line written with write() alone, in vlog's form: no log lock, no stdio stream, no malloc (the
++   text is formatted on this thread's stack; snprintf into a local buffer takes no lock and allocates
++   nothing for these conversions). For the watchdog below, which must end the process whatever any other
++   thread holds. */
++static void log_line_unlocked(const char *text)
++{
++    char buf[800];
++    long ms = (long)(deterministic ? vclock : real_ms());
++    int n = snprintf(buf, sizeof buf - 1, "%5ld.%03ld [-1] %s", ms / 1000, ms % 1000, text);
++    if (n > (int)sizeof buf - 2)
++        n = (int)sizeof buf - 2;
++    buf[n++] = '\n';
++    int fd = logfp ? fileno(logfp) : -1;
++    if (fd >= 0 && write(fd, buf, (size_t)n) < 0) {}
++    if (write(2, buf, (size_t)n) < 0) {}     /* (LOG_ALWAYS: stderr too, as vlog) */
++}
++/* THE WATCHDOG: the last backstop of ExitProcess, one host thread per call. If the exit has not ended
++   the process 10 s after the call, it ends it: two log lines and _exit, with no lock taken on the way
++   (not the log's, not stdio's, not the exit work's: a thread that will never run again, or the exiting
++   thread itself, may hold any of them; with a lock here nothing would end the process). So none of the
++   runtime's exit work runs on this ending (exit_as: the registry file is not saved, exit functions are
++   not called); the host status is the one game_exit gives. Signals are blocked on this thread and the
++   sleep goes on to its full time if it is ended early, so a SIGINT or SIGTERM delivered here cannot
++   make it fire in the middle of the detach calls. */
+ static void *detach_watchdog(void *arg)
+ {
+     extern int threads_exit_by(pthread_t pt);
+     ExitWatch *w = arg;
+-    sleep(10);
++#ifndef _WIN32
++    sigset_t all;
++    sigfillset(&all);
++    pthread_sigmask(SIG_BLOCK, &all, NULL);
++#endif
++    double until = real_ms() + 10000.0;
++    for (double left; (left = until - real_ms()) > 0; ) {
++        struct timespec ts = {(time_t)(left / 1000.0), 0};
++        ts.tv_nsec = (long)((left - 1000.0 * (double)ts.tv_sec) * 1e6);
++        nanosleep(&ts, NULL);
++    }
+     if (!threads_exit_by(w->by))
+         return NULL;                    /* (its thread was stopped by another's ExitProcess, which has its own) */
+-    LOG(LOG_ALWAYS, "ExitProcess did not finish in 10 s (the exiting thread waits for something a stopped thread "
+-        "would have done?): exiting with code %d without the rest", w->code);
+-    game_exit(w->code);
+-    return NULL;
++    char text[640];
++    int status = game_exit_status(w->code);
++    snprintf(text, sizeof text, "ExitProcess did not finish in 10 s (the exiting thread waits for something a "
++             "stopped thread would have done?): exiting with code %d without the rest (%d of %d DLL(s) detached; "
++             "the runtime's exit work is not run)", w->code, exit_detached, nattach_order);
++    log_line_unlocked(text);
++    snprintf(text, sizeof text, "program exited with code %d%s", w->code,
++             status != w->code ? " (a normal quit: 0 to whoever started it)" : "");
++    log_line_unlocked(text);
++    _exit(status);
+ }
+ /* the exiting thread would wait for a critical section a stopped thread owns (sync.c) */
+ void process_exit_abandoned(uint32_t cs)

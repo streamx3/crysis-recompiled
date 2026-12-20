@@ -1,0 +1,123 @@
+translator 11..14 from verify/translator/proposed: TLS detach only for started modules, register-jump switch default = indirect tail call, jump-ladder slot step, switch index moved after its bound compare
+--- a/runtime/win32/tls.c
++++ b/runtime/win32/tls.c
+@@ -116,6 +116,7 @@
+     if (!tls_has_callbacks)
+         return;
+     for (int i = 1; i < module_count; i++)
+-        tls_callbacks(c, &module_table[i], 3);
++        if (module_started(&module_table[i]))   /* (not a LoadLibrary'd DLL before it is loaded) */
++            tls_callbacks(c, &module_table[i], 3);
+     tls_callbacks(c, &module_table[0], 3);
+ }
+--- a/translator/codegen.py
++++ b/translator/codegen.py
+@@ -1637,7 +1637,12 @@
+                     E('case %s: { %s }' % (hx(t), self.tail(t)))
+                 else:
+                     E('case %s: %s' % (hx(t), self.goto(t)))
+-            E('default: SAVE(); bad_jump(c, %s, %s); return;' % (hx(a), self.rd(op)))
++            if op[0] == 'r':
++                # a register jump's switch: any other value (a second path into the jump, a table the
++                # program changed) goes on as the indirect tail call it was before it was read as a switch
++                E('default: { uint32_t t = %s; SAVE(); ijump(c, t); return; }' % self.rd(op))
++            else:
++                E('default: SAVE(); bad_jump(c, %s, %s); return;' % (hx(a), self.rd(op)))
+             E('}')
+             return True
+         if a in self.prog.nonlocal_jumps:
+--- a/translator/discover.py
++++ b/translator/discover.py
+@@ -243,27 +243,35 @@
+             return self.jump_table(f, p, body_ends, op=op)
+         if op[3] is not None or op[4] is None or op[5] not in (4, 8, 16):
+             return None
+-        base, step, targets = op[6], op[5], []
+-        while len(targets) < 256:
+-            t = base + step * len(targets)
+-            x, ok = t, False
+-            while x < t + step:
+-                j = self.dec.at(x)
+-                if j is None:
++        base = op[6]
++        # the slot size is the scale, or a multiple of it when the index was scaled before the lea
++        # (`add eax, eax; lea edx, [base + eax*8]`: 16-byte slots, where an 8-byte step reads one slot
++        # and stops at the padding): the step whose slots cover the most bytes (ties: the smaller)
++        best, span = None, 0
++        for step in (op[5], 2 * op[5], 4 * op[5]):
++            targets = []
++            while len(targets) < 256:
++                t = base + step * len(targets)
++                x, ok = t, False
++                while x < t + step:
++                    j = self.dec.at(x)
++                    if j is None:
++                        break
++                    x = j.next
++                    if j.mn in ('jmp', 'ret'):
++                        # the rest of the slot is padding
++                        while x < t + step and self.pe.u8(x) == 0x90:
++                            x += 1
++                        ok = x == t + step
++                        break
++                if not ok:
+                     break
+-                x = j.next
+-                if j.mn in ('jmp', 'ret'):
+-                    # the rest of the slot is padding
+-                    while x < t + step and self.pe.u8(x) == 0x90:
+-                        x += 1
+-                    ok = x == t + step
+-                    break
+-            if not ok:
+-                break
+-            targets.append(t)
+-        if not targets:
++                targets.append(t)
++            if step * len(targets) > span:
++                best, span = targets, step * len(targets)
++        if not best:
+             return None
+-        return None, len(targets), targets, 'jump ladder'
++        return None, len(best), best, 'jump ladder'
+ 
+     def jump_table(self, f, i, body_ends, op=None):
+         """jmp dword ptr [idx*4 + table]: returns (table, count, targets, how) or None. With op: i
+@@ -281,6 +289,7 @@
+         a, steps, byte_tab = i.addr, 0, None
+         want = idx
+         negated = False                  # `neg reg` before the jump: entries before the table
++        delta = 0                        # inc/dec/add/sub k of the index after its bound compare
+         via = None                       # the conditional jump that led here, if the walk took one
+         while steps < 12:
+             p = self._prev(body_ends, a)
+@@ -344,6 +353,10 @@
+                 # reached through `jb`/`jl` (below the value: one fewer case) or the usual `ja` to
+                 # the default (up to and including it)
+                 n = p.ops[1][1] + (0 if via in ('jb', 'jl') else 1)
++                if delta and not negated and byte_tab is None:
++                    start = table + 4 * delta
++                    self.table_ends.add(start + 4 * n)
++                    return start, n, self._read_table(start, n), 'cmp, index moved by %d' % delta
+                 if negated:
+                     # index -(n-1)..0: the entries end at the table address
+                     start = table - 4 * (n - 1)
+@@ -368,6 +381,18 @@
+                     want = _mem_key(p.ops[1])
+                     continue
+                 if m in ('add', 'sub', 'dec', 'inc', 'and', 'xor'):
++                    if m in ('add', 'sub', 'inc', 'dec') and byte_tab is None and not isinstance(want, tuple):
++                        # (walking back, this is between the bound compare and the jump: the index the
++                        # table sees is the compared value moved by k)
++                        k = 1 if m == 'inc' else -1 if m == 'dec' else \
++                            (p.ops[1][1] if m == 'add' else -p.ops[1][1]) if p.ops[1][0] == 'i' else None
++                        if k is None:
++                            break
++                        k = ((k & 0xffffffff) ^ 0x80000000) - 0x80000000
++                        if not -0x1000 < k < 0x1000:
++                            break
++                        delta += k
++                        continue
+                     if m in ('and',) and p.ops[1][0] == 'i':
+                         n = p.ops[1][1] + 1
+                         return table, n, self._read_table(table, n), 'and mask'

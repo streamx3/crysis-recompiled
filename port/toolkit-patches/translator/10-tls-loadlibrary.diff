@@ -1,0 +1,32 @@
+# static TLS for DLLs loaded with LoadLibrary (as Windows Vista+), not only load='start'
+diff -ruN a/runtime/win32/tls.c b/runtime/win32/tls.c
+--- a/runtime/win32/tls.c
++++ b/runtime/win32/tls.c
+@@ -8,7 +8,8 @@
+    TLS callbacks (void __stdcall cb(base, reason, 0)) run as Windows runs them: a DLL's before its
+    DllMain (PROCESS_ATTACH), the program's after every DLL started and before its entry point,
+    and every module's on each thread's start (THREAD_ATTACH, before DllMain's) and end
+-   (THREAD_DETACH). As on XP, a DLL loaded later (LoadLibrary) gets no static TLS: logged.
++   (THREAD_DETACH). A DLL loaded later (LoadLibrary) gets its static TLS too, as on Windows Vista
++   and later (XP gave none): its index and blocks are set up with the others at start.
+ 
+    (recomp-kit's runtime/loader.cpp and SwARc's process.cpp do the same; written for this runtime.) */
+ #include <string.h>
+@@ -41,10 +42,13 @@
+         uint32_t d = tls_dir(m);
+         if (!d)
+             continue;
+-        if (m->is_dll && !m->at_start) {
+-            LOG(LOG_ALWAYS, "%s has static TLS but is loaded later: none given (as Windows XP)", m->name);
+-            continue;
+-        }
++        if (m->is_dll && !m->at_start)
++            /* (Windows Vista and later give a LoadLibrary'd DLL its block in every thread at load;
++               here every module is mapped and relocated at start, so its index and every thread's
++               copy of its template exist from the first thread on: the same blocks, made earlier.
++               CrySystem.dll has an 8-byte template and is loaded with LoadLibrary.) */
++            LOG(LOG_ALWAYS, "%s has static TLS and is loaded later (LoadLibrary): given from the start, "
++                "as Windows Vista and later give it at load", m->name);
+         if (tls_count == TLS_MAX)
+             fatal("more than %d modules with static TLS", TLS_MAX);
+         TlsModule *t = &tls_mods[tls_count];

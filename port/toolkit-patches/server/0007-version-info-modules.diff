@@ -1,0 +1,29 @@
+runtime: GetFileVersionInfo/Size read the RT_VERSION block of any translated module by file name (CrySystem reads the exe's: Build(0), FileVersion 0.0.0.0 before)
+--- a/runtime/win32/res.c
++++ b/runtime/win32/res.c
+@@ -148,9 +148,23 @@
+ {
+     const char *base = strrchr(path, '\\');
+     base = base ? base + 1 : path;
+-    if (strcasecmp(base, "Game.exe") && strcasecmp(base, "Game.exe\""))
++    if (!strcasecmp(base, "Game.exe") || !strcasecmp(base, "Game.exe\""))
++        return resource_find(16, 1, data, size);
++    /* any translated module by its file name (Crysis' CrySystem reads the exe's and its own block):
++       its RT_VERSION resource 1 from the mapped image, as GetFileVersionInfo reads it from the file */
++    char b[260];
++    snprintf(b, sizeof b, "%s", base);
++    size_t k = strlen(b);
++    if (k && b[k - 1] == '"') b[k - 1] = 0;
++    const ModuleEntry *m = module_by_name(b);
++    if (!m)
+         return 0;
+-    return resource_find(16, 1, data, size);
++    uint32_t de = resource_entry(m->base, 16, 1, -1);
++    if (!de)
++        return 0;
++    *data = m->base + R32(de);
++    *size = R32(de + 4);
++    return 1;
+ }
+ 
+ API(VERSION, GetFileVersionInfoSizeA, 2)

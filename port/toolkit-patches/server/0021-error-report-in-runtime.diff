@@ -1,0 +1,32 @@
+runtime: the fatal-error report and the crash handler count themselves into the runtime (rt_enter), so a process stop (ExitProcess on another thread) no longer parks a thread that holds the log lock, a stdio lock or malloc's (it was reached from generated code at depth 0; the exiting thread and the watchdog then waited for the log lock for ever: check T10, 29 of 1,080 runs never ended)
+diff -ruN a/runtime/win32/main.c b/runtime/win32/main.c
+--- a/runtime/win32/main.c
++++ b/runtime/win32/main.c
+@@ -232,8 +232,13 @@
+     free(sym);
+ }
+ 
++/* The report is host code (the log lock, stdio, malloc in backtrace_symbols) and it is reached from
++   generated code too (bad_ret, icall ...: rt_depth 0): it counts itself into the runtime first, so a
++   process stop that comes meanwhile only notes its request instead of parking this thread with the
++   log lock held (runtime.h "process stop"). It never counts out: the process ends below. */
+ void fatal(const char *fmt, ...)
+ {
++    rt_enter();
+     va_list ap;
+     va_start(ap, fmt);
+     char buf[2048];
+@@ -903,10 +908,13 @@
+ static void on_signal(int sig, siginfo_t *si, void *ucv)
+ {
+     static volatile long reporting;
++    rt_enter();                             /* (the report is host code, as fatal(): from here a process stop
++                                               only notes its request, and this thread ends the process) */
+     long me = syscall(SYS_gettid);
+     if (!__sync_bool_compare_and_swap(&reporting, 0, me)) {
+         if (reporting == me)
+             _exit(3);                       /* (a fault in the report itself) */
++        rt_leave();                         /* (no report from this thread: counted as it was before the fault) */
+         for (;;)
+             pause();                        /* (another thread's report ends the process) */
+     }

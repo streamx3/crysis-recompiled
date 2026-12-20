@@ -1,0 +1,26 @@
+runtime: process start-up holds the loader lock from before the port's threads start until the start-up DLLs are started, so a thread made meanwhile (a console control event that came during start-up) begins after DLL initialisation is done, as Windows documents for CreateThread, not before the first DllMain or between two
+diff -ruN a/runtime/win32/main.c b/runtime/win32/main.c
+--- a/runtime/win32/main.c
++++ b/runtime/win32/main.c
+@@ -1858,6 +1858,13 @@
+     prof_init();
+     if (!cd_dir[0])
+         snprintf(cd_dir, sizeof cd_dir, "%s/CD", game_dir);   /* the CD's files (port.h PORT_CD_LABEL) */
++    /* PROCESS START-UP holds the loader lock, as Windows does: from before anything can make a thread of the
++       program (the port's own threads start in runtime_setup: a console control event makes one) until the
++       start-up DLLs have been started and the program's TLS callbacks called. A thread made meanwhile begins
++       after that, not before the first DLL or between two of them (CreateThread's documentation: "During
++       process startup and DLL initialization routines, new threads can be created, but they do not begin
++       execution until DLL initialization is done for the process"). */
++    loader_enter();
+     runtime_setup();
+     logmsg(LOG_ALWAYS, PORT_TITLE " (AntiStatic, %s): %d functions, game folder %s", BUILD_NAME, func_count, game_dir);
+ 
+@@ -1866,6 +1873,7 @@
+     set_current_cpu(c);
+     fpu_activate(c);
+     dlls_attach(c);
++    loader_leave();
+     c->esp -= 4;
+     W32(c->esp, SENTINEL);
+     /* --fncheck: a spec's `frame 0` checks run here, before the program's entry point (its DLLs

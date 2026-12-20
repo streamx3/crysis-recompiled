@@ -1,0 +1,55 @@
+# translate pause as a spin-wait hint (CPU_PAUSE: host pause/yield + compiler barrier) instead of an unsupported() stop
+diff -ruN a/runtime/cpu/cpu.h b/runtime/cpu/cpu.h
+--- a/runtime/cpu/cpu.h
++++ b/runtime/cpu/cpu.h
+@@ -98,6 +98,15 @@
+ #define GVOL volatile
+ #endif
+ #define MEMBARRIER() __asm__ __volatile__("" ::: "memory")
++/* PAUSE: a spin-wait hint with no architectural effect (codegen.py). Also a compiler barrier, so
++   a spin loop reads the word it waits on again on every pass. */
++#if defined(__x86_64__) || defined(__i386__)
++#define CPU_PAUSE() __asm__ __volatile__("pause" ::: "memory")
++#elif defined(__aarch64__)
++#define CPU_PAUSE() __asm__ __volatile__("yield" ::: "memory")
++#else
++#define CPU_PAUSE() MEMBARRIER()
++#endif
+ 
+ static inline uint32_t R8(uint32_t a) { return *(GVOL u8a *)GP(a); }
+ static inline uint32_t R16(uint32_t a) { return *(GVOL u16a *)GP(a); }
+diff -ruN a/translator/codegen.py b/translator/codegen.py
+--- a/translator/codegen.py
++++ b/translator/codegen.py
+@@ -924,6 +924,9 @@
+         E = self.emit
+         if m in ('nop', 'wait', 'fwait'):
+             return False
++        if m == 'pause':                    # spin-wait hint: no architectural effect (cpu.h CPU_PAUSE)
++            E('CPU_PAUSE();')
++            return False
+         if m == 'mov' and any(o[0] == 'r' and o[1] in ('ds', 'es') for o in ops):
+             if ops[1][0] == 'r' and ops[1][1] in ('ds', 'es'):
+                 E(self.wr(ops[0], '0x23u'))     # the flat data selector Windows gives a program
+diff -ruN a/tests/selftest/cases.s b/tests/selftest/cases.s
+--- a/tests/selftest/cases.s
++++ b/tests/selftest/cases.s
+@@ -798,3 +798,18 @@
+         X87_CW_CASE x87_pc64_zero, 0x0f7f
+         X87_CW_CASE x87_pc24_zero, 0x0c7f
+         X87_CW_CASE x87_pc53_up, 0x0a7f
++
++# ---------------------------------------------------------------- crysis port: added instruction cases
++# pause: a spin-wait hint, no effect on registers, flags or memory
++case_pause:
++        add eax, ebx
++        pause
++        FL 0
++        mov ecx, 5
++1:      pause
++        add [S + 0x20], edx
++        dec ecx
++        jnz 1b
++        pause
++        mov [R + 4], ecx
++        ret

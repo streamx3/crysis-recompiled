@@ -1,0 +1,71 @@
+runtime: HeapValidate checks the block against the heap (was always TRUE: Wine msvcr80 free() sent small-block-heap blocks to its main heap, 19,205 failed frees per boot)
+--- a/runtime/win32/mem.c
++++ b/runtime/win32/mem.c
+@@ -335,6 +335,51 @@
+     return p >= ARENA_START + 8 && p < ARENA_END && (R32(p - 4) & F_USED);
+ }
+ 
++/* HeapValidate: with a pointer, whether it is a block of that heap that is allocated (Windows: the
++   block's header is checked against the heap; Wine's msvcr80 free() asks this to tell its small-block
++   heap's blocks from its main heap's); with NULL, the whole heap: every segment's block chain must add
++   up to the segment, with no block of size 0. Walks the segment's blocks from its start, so p must be
++   a block start, not just inside a block. */
++int heap_validate(uint32_t hh, uint32_t p)
++{
++    Heap *h = heap_of(hh);
++    if (!h)
++        return 0;
++    int ok = 0;
++    pthread_mutex_lock(&mem_lock);
++    if (p) {
++        int k = region_find(p);
++        uint32_t seg = k >= 0 ? regions[k].base : 0;
++        int mine = 0;
++        for (int i = 0; i < h->nsegs && !mine; i++)
++            mine = h->segs[i] == seg;
++        if (mine && p >= seg + 8) {
++            uint32_t end = seg + regions[k].size;
++            for (uint32_t b = seg; b < end; ) {
++                uint32_t sz = bsize(b);
++                if (b == p - 8) { ok = (bflags(b) & F_USED) != 0; break; }
++                if (b > p - 8 || !sz || (bflags(b) & F_LAST)) break;
++                b += sz;
++            }
++        }
++    } else {
++        ok = 1;
++        for (int i = 0; i < h->nsegs && ok; i++) {
++            int k = region_find(h->segs[i]);
++            if (k < 0) { ok = 0; break; }
++            uint32_t seg = h->segs[i], end = seg + regions[k].size, b = seg;
++            for (;;) {
++                uint32_t sz = bsize(b);
++                if (!sz || b + sz > end) { ok = 0; break; }
++                if (bflags(b) & F_LAST) { ok = b + sz <= end; break; }
++                b += sz;
++            }
++        }
++    }
++    pthread_mutex_unlock(&mem_lock);
++    return ok;
++}
++
+ int heap_free(uint32_t hh, uint32_t p)
+ {
+     __atomic_fetch_add(&mem_heap_ops, 1, __ATOMIC_RELAXED);
+--- a/runtime/win32/kernel32x.c
++++ b/runtime/win32/kernel32x.c
+@@ -293,7 +293,12 @@
+ 
+ /* ------------------------------------------------------------------ memory */
+ API(KERNEL32, GetProcessHeap, 0) { return process_heap; }
+-API(KERNEL32, HeapValidate, 3) { return 1; }
++/* (heap, flags, block): mem.c heap_validate */
++API(KERNEL32, HeapValidate, 3)
++{
++    extern int heap_validate(uint32_t hh, uint32_t p);
++    return (uint32_t)heap_validate(ARG(0), ARG(2));
++}
+ API(KERNEL32, HeapCompact, 2) { return 0x100000; }
+ API(KERNEL32, HeapWalk, 2) { set_last_error(259); return 0; }
+ 

@@ -1,0 +1,100 @@
+runtime: DLL_THREAD_DETACH to DllMain at a thread's normal end, and DLL_THREAD_ATTACH in the order the DLLs were started (reversed for the end; whether this is Windows' order is not established) under the loader lock; DisableThreadLibraryCalls refused for a DLL with static TLS
+diff -ruN a/runtime/win32/main.c b/runtime/win32/main.c
+--- a/runtime/win32/main.c
++++ b/runtime/win32/main.c
+@@ -1168,12 +1168,18 @@
+ static unsigned char module_attached[64];
+ static unsigned char module_no_thread_calls[64];   /* DisableThreadLibraryCalls */
+ 
+-/* DisableThreadLibraryCalls(module): no more DLL_THREAD_ATTACH/DETACH calls of its DllMain (its TLS
+-   callbacks still run, as Windows' LdrpInitializeThread). 0 if `base` is no translated DLL. */
++/* DisableThreadLibraryCalls(module): no more DLL_THREAD_ATTACH/DETACH calls of its DllMain. 0 if
++   `base` is no translated DLL, or if the DLL has static thread-local storage: Windows refuses it then
++   ("This function fails if the DLL specified by hModule has active static thread local storage";
++   LdrDisableThreadCalloutsForDll: STATUS_DLL_NOT_FOUND), so a DLL whose TLS callbacks run always gets
++   its DllMain thread calls too. */
+ int module_disable_thread_calls(uint32_t base)
+ {
++    extern int tls_module_has(const ModuleEntry *m);
+     for (int i = 1; i < module_count && i < 64; i++)
+         if (module_table[i].is_dll && module_table[i].base == base) {
++            if (tls_module_has(&module_table[i]))
++                return 0;
+             module_no_thread_calls[i] = 1;
+             return 1;
+         }
+@@ -1256,17 +1262,22 @@
+     tls_callbacks(c, &module_table[0], 1);   /* the program's TLS callbacks, before its entry point */
+ }
+ 
+-/* a thread's start (reason 2): each started DLL's TLS callbacks and DllMain, then the program's
+-   TLS callbacks (XP's LdrpInitializeThread) */
++/* A thread's start (reason 2, DLL_THREAD_ATTACH) and its end (reason 3, DLL_THREAD_DETACH: it returned
++   from its start routine or called ExitThread; not a thread stopped by ExitProcess), as Windows
++   (LdrpInitializeThread, LdrShutdownThread), under the loader lock: for every started DLL, in the order
++   they were started for a start and in the reverse order for an end, its TLS callbacks and then its
++   DllMain unless it disabled thread calls (DisableThreadLibraryCalls); then the program's TLS
++   callbacks. (A DLL started after the thread was made gets no start call from it and still its end
++   call, as Windows documents.) */
+ void dlls_thread_notify(CPU *c, int reason)
+ {
+     loader_enter();
+-    for (int i = 1; i < module_count && i < 64; i++)
+-        if (module_attached[i]) {
+-            tls_callbacks(c, &module_table[i], (uint32_t)reason);
+-            if (module_table[i].entry && !module_no_thread_calls[i])
+-                guest_call(c, module_table[i].entry, 3, module_table[i].base, (uint32_t)reason, 0u);
+-        }
++    for (int k = 0; k < nattach_order; k++) {
++        int i = module_attach_order[reason == 3 ? nattach_order - 1 - k : k];
++        tls_callbacks(c, &module_table[i], (uint32_t)reason);
++        if (module_table[i].entry && !module_no_thread_calls[i])
++            guest_call(c, module_table[i].entry, 3, module_table[i].base, (uint32_t)reason, 0u);
++    }
+     tls_callbacks(c, &module_table[0], (uint32_t)reason);
+     loader_leave();
+ }
+diff -ruN a/runtime/win32/sync.c b/runtime/win32/sync.c
+--- a/runtime/win32/sync.c
++++ b/runtime/win32/sync.c
+@@ -592,7 +592,7 @@
+     dlls_thread_notify(t->cpu, 2);      /* DLL_THREAD_ATTACH (the translated C runtimes' per-thread data) */
+     LOG(LOG_THREAD, "thread %d starts at %08x(%08x)", t->cpu->thread_index, t->start, t->param);
+     uint32_t r = guest_call(t->cpu, t->start, 1, t->param);
+-    tls_thread_end(t->cpu);             /* THREAD_DETACH TLS callbacks (tls.c) */
++    tls_thread_end(t->cpu);             /* DLL_THREAD_DETACH: TLS callbacks and DllMain (tls.c) */
+     pthread_mutex_lock(&klock);
+     mutexes_abandon_locked(t->cpu);
+     extern void cpu_release(CPU *c);
+diff -ruN a/runtime/win32/tls.c b/runtime/win32/tls.c
+--- a/runtime/win32/tls.c
++++ b/runtime/win32/tls.c
+@@ -109,14 +109,20 @@
+     }
+ }
+ 
+-/* a thread's end: THREAD_DETACH callbacks, the DLLs' then the program's, as XP's
+-   LdrShutdownThread (only those: the DLLs' DllMain gets no THREAD_DETACH, as before) */
++/* 1 if the module has static TLS (a TLS directory): DisableThreadLibraryCalls is refused for it */
++int tls_module_has(const ModuleEntry *m)
++{
++    for (int i = 0; i < tls_count; i++)
++        if (tls_mods[i].m == m)
++            return 1;
++    return 0;
++}
++
++/* a thread's end (it returned from its start routine or called ExitThread), as Windows'
++   LdrShutdownThread: every started DLL, last started first, gets its THREAD_DETACH TLS callbacks and
++   then DllMain(DLL_THREAD_DETACH) unless it disabled thread calls; then the program's TLS callbacks;
++   all under the loader lock (main.c dlls_thread_notify) */
+ void tls_thread_end(CPU *c)
+ {
+-    if (!tls_has_callbacks)
+-        return;
+-    for (int i = 1; i < module_count; i++)
+-        if (module_started(&module_table[i]))   /* (not a LoadLibrary'd DLL before it is loaded) */
+-            tls_callbacks(c, &module_table[i], 3);
+-    tls_callbacks(c, &module_table[0], 3);
++    dlls_thread_notify(c, 3);
+ }

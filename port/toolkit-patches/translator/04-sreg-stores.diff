@@ -1,0 +1,99 @@
+# translate mov m16/r, cs/ds/es/ss/fs/gs with the WoW64 selectors (cs 23, ds/es/ss/gs 2b, fs 53; ds was 23) and stop discovery rejecting functions for selector stores; self-test gives Unicorn the data selectors
+diff -ruN a/tests/selftest/cases.s b/tests/selftest/cases.s
+--- a/tests/selftest/cases.s
++++ b/tests/selftest/cases.s
+@@ -978,3 +978,17 @@
+         movddup xmm3, xmm3
+         movupd [R + 48], xmm3
+         ret
++# segment-register stores: the selectors of a WoW64 program (cs 0x23, ds/es/ss/gs 0x2b, fs 0x53).
++# The emulator is given ds/es/fs/gs (run.py); cs and ss are checked on the translation by stress/.
++case_sreg_store:
++        mov word ptr [R + 0], ds
++        mov word ptr [R + 4], es
++        mov word ptr [R + 8], fs
++        mov word ptr [R + 12], gs
++        and esi, 7
++        mov word ptr [esi * 4 + R + 16], ds     # (an indexed address)
++        mov eax, ds
++        mov bx, fs
++        mov ecx, gs
++        mov dx, es
++        ret
+diff -ruN a/tests/selftest/run.py b/tests/selftest/run.py
+--- a/tests/selftest/run.py
++++ b/tests/selftest/run.py
+@@ -24,6 +24,7 @@
+ STACK, STACK_SIZE = 0x20000000, 0x10000
+ STACK_TOP = STACK + 0xf000
+ SENTINEL = 0x7efe0000
++GDT = 0x30000000                                    # (the emulator's descriptor table)
+ RESULTS = 0xf00
+ ALL_FLAGS = 0x8d5
+ REGS = ['eax', 'ecx', 'edx', 'ebx', 'esp', 'ebp', 'esi', 'edi']
+@@ -163,6 +164,17 @@
+     uc.mem_map(STACK, STACK_SIZE)
+     uc.reg_write(X.UC_X86_REG_CR0, (uc.reg_read(X.UC_X86_REG_CR0) & ~0x4) | 0x2)   # FPU, no EM
+     uc.reg_write(X.UC_X86_REG_CR4, uc.reg_read(X.UC_X86_REG_CR4) | 0x600)           # SSE on
++    # the data selectors a WoW64 program sees (ds/es/gs 0x2b, fs 0x53), from a small GDT of flat
++    # segments (cs 0x23 and ss 0x2b cannot be loaded at the emulator's CPL 0: experiments/unicorn_sregs.py)
++    gdt = bytearray(0x58)
++    for sel in (0x2b, 0x53):
++        struct.pack_into('<HHBBBB', gdt, sel & ~7, 0xffff, 0, 0, 0xf3, 0xcf, 0)
++    struct.pack_into('<HHBBBB', gdt, 0x30, 0xffff, 0, 0, 0x93, 0xcf, 0)   # ss: a 32-bit DPL 0 stack
++    uc.mem_map(GDT, 0x1000)
++    uc.mem_write(GDT, bytes(gdt))
++    uc.reg_write(X.UC_X86_REG_GDTR, (0, GDT, len(gdt) - 1, 0))
++    for r, sel in (('SS', 0x30), ('DS', 0x2b), ('ES', 0x2b), ('FS', 0x53), ('GS', 0x2b)):
++        uc.reg_write(getattr(X, 'UC_X86_REG_' + r), sel)
+     uc.reg_write(X.UC_X86_REG_EFLAGS, 0x202)
+     uc.reg_write(X.UC_X86_REG_FPCW, 0x37f)                                         # as FNINIT
+     uc.reg_write(X.UC_X86_REG_MXCSR, 0x1f80)
+diff -ruN a/translator/codegen.py b/translator/codegen.py
+--- a/translator/codegen.py
++++ b/translator/codegen.py
+@@ -42,6 +42,8 @@
+ STYPE = {1: 'int8_t', 2: 'int16_t', 4: 'int32_t'}
+ BITS = {1: 8, 2: 16, 4: 32}
+ UTYPE = {1: 'uint8_t', 2: 'uint16_t', 4: 'uint32_t'}
++# the selectors a 32-bit program sees on 64-bit Windows (WoW64): flat segments, fs the TEB
++SELECTORS = {'cs': 0x23, 'ds': 0x2b, 'es': 0x2b, 'ss': 0x2b, 'fs': 0x53, 'gs': 0x2b}
+ 
+ 
+ def split_prefix(mn):
+@@ -928,10 +930,14 @@
+         if m == 'pause':                    # spin-wait hint: no architectural effect (cpu.h CPU_PAUSE)
+             E('CPU_PAUSE();')
+             return False
+-        if m == 'mov' and any(o[0] == 'r' and o[1] in ('ds', 'es') for o in ops):
+-            if ops[1][0] == 'r' and ops[1][1] in ('ds', 'es'):
+-                E(self.wr(ops[0], '0x23u'))     # the flat data selector Windows gives a program
+-            return False                        # loading es: segments are flat
++        if m == 'mov' and ops[1][0] == 'r' and ops[1][1] in SELECTORS:
++            # mov r/m16, sreg (context capture, __report_gsfailure): the WoW64 selector. A memory
++            # store is always 16 bits; a 32-bit register gets it zero-extended (P6 and later).
++            d = ops[0]
++            E(self.wr(('m', 2) + tuple(d[2:]) if d[0] == 'm' else d, hx(SELECTORS[ops[1][1]])))
++            return False
++        if m == 'mov' and ops[0][0] == 'r' and ops[0][1] in ('ds', 'es'):
++            return False                        # loading ds / es: segments are flat
+         if m == 'mov':
+             E(self.wr(ops[0], self.rd(ops[1])))
+             return False
+diff -ruN a/translator/discover.py b/translator/discover.py
+--- a/translator/discover.py
++++ b/translator/discover.py
+@@ -98,10 +98,12 @@
+     if m.startswith('p') and m not in ('push', 'pop', 'pushal', 'popal', 'pushaw', 'popaw', 'pushfd',
+                                        'popfd', 'pause') and m not in simd.MNEMONICS and m not in MMX:
+         return True                      # other MMX / 3DNow!: never run (the CPU the program sees has none)
+-    for op in i.ops:
++    for k, op in enumerate(i.ops):
+         if op[0] == 'r' and op[1] in ('cs', 'ds', 'es', 'ss', 'fs', 'gs', 'cr0', 'dr0'):
+             if m == 'mov' and op[1] in ('ds', 'es'):
+                 continue                 # flat segments: reading ds, or loading es with it
++            if m == 'mov' and k == 1 and op[1] in ('cs', 'ss', 'fs', 'gs'):
++                continue                 # storing a selector (MSVC context capture, __report_gsfailure)
+             return True
+         if op[0] == 'm' and op[2] not in (None, 'fs', 'ds', 'ss', 'es'):
+             return True

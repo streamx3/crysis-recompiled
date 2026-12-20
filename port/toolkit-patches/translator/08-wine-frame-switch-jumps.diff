@@ -1,0 +1,61 @@
+# Wine msvcr80's non-local jumps recognised: lea ebp frame switch, memory jumps, mov ebp; jmp [esp+k]
+diff -ruN a/translator/recomp.py b/translator/recomp.py
+--- a/translator/recomp.py
++++ b/translator/recomp.py
+@@ -126,27 +126,38 @@
+ 
+ 
+ def frame_switch_jumps(funcs):
+-    """`jmp reg` within six instructions after both `mov esp, X` (X not ebp: an epilogue's
+-    `mov esp, ebp; pop ebp` restores the caller's own frame) and `mov ebp, Y` (not a pop)."""
++    """`jmp reg` or `jmp [mem]` within six instructions after both `mov esp, X` (X not ebp: an
++    epilogue's `mov esp, ebp; pop ebp` restores the caller's own frame) and a load of ebp (`mov
++    ebp, Y`, not a pop, or `lea ebp, [r + d]` with r not esp/ebp: Wine's continue_after_catch
++    `mov esp, [edx-4]; lea ebp, [edx+0xc]; jmp eax`; Wine's __wine_longjmp ends `mov esp, [ecx+0x10];
++    add esp, 4; jmp [ecx+0x14]`); and `jmp [esp + k]` right after `mov ebp, Y` (Wine's jump into an
++    __except block, `mov ebp, [esp+8]; jmp [esp+4]`: the block loads esp itself)."""
+     out = set()
+     for f in funcs.values():
+         addrs = sorted(f.insns)
+         for n, a in enumerate(addrs):
+             i = f.insns[a]
+-            if i.mn != 'jmp' or not i.ops or i.ops[0][0] != 'r':
++            if i.mn != 'jmp' or not i.ops or i.ops[0][0] not in ('r', 'm'):
+                 continue
++            op = i.ops[0]
++            if op[0] == 'm' and (op[3] is None and op[4] is None or a in f.jtables):
++                continue                 # (an import's or a switch's jump)
+             sp = bp = False
+             for b in addrs[max(0, n - 6):n]:
+                 j = f.insns[b]
+-                if j.mn != 'mov' or len(j.ops) != 2 or j.ops[0][0] != 'r':
++                if j.mn not in ('mov', 'lea') or len(j.ops) != 2 or j.ops[0][0] != 'r':
+                     continue
+                 src = j.ops[1]
+-                if j.ops[0][1] == 'esp' and not (src[0] == 'r' and src[1] == 'ebp'):
++                if j.mn == 'mov' and j.ops[0][1] == 'esp' and not (src[0] == 'r' and src[1] == 'ebp'):
+                     sp = True
+-                elif j.ops[0][1] == 'ebp':
++                elif j.ops[0][1] == 'ebp' and (j.mn == 'mov' or src[3] not in (None, 'esp', 'ebp')):
+                     bp = True
+             if sp and bp:
+                 out.add(a)
++            elif op[0] == 'm' and op[3] == 'esp' and op[4] is None and n > 0:
++                j = f.insns[addrs[n - 1]]
++                if j.mn == 'mov' and len(j.ops) == 2 and j.ops[0] == ('r', 'ebp', 4) and j.next == a:
++                    out.add(a)
+     return out
+ 
+ 
+diff -ruN a/docs/BUILD-CONFIG.md b/docs/BUILD-CONFIG.md
+--- a/docs/BUILD-CONFIG.md
++++ b/docs/BUILD-CONFIG.md
+@@ -21,7 +21,7 @@
+ | `EXTRA_ENTRIES` | `[addr, ...]` | Function entries discovery can't reach (only called through pointers it can't see). |
+ | `NOT_ENTRIES` | `[addr, ...]` | Addresses that look like code pointers but aren't functions. |
+ | `JUMP_TABLES` | `{jmp_addr: (table, count)}` | Switch tables whose size the translator can't work out. A listed table stays a bounded switch even when every entry is a function (its cases become tail calls); an unlisted table of functions is an indirect tail call. Also read for `jmp reg` (keyed by the jump's address): discovery itself reads `mov reg, [idx*4+table]; jmp reg` and the jump ladder `lea reg, [idx*8+base]; jmp reg`, and prints `warning: register jump at ... not resolved` for every other `jmp reg` that is no nonlocal jump. |
+-| `NONLOCAL_JUMPS` | `[addr, ...]` | Jumps through a register or memory that leave the function for a place in a live one (exception continuations, a `longjmp`'s last jump): the runtime resumes the function that holds the place. |
++| `NONLOCAL_JUMPS` | `[addr, ...]` | Jumps through a register or memory that leave the function for a place in a live one (exception continuations, a `longjmp`'s last jump): the runtime resumes the function that holds the place. Found by shape too: a jump through a register or memory within six instructions after loads of both esp and ebp (`mov`, or `lea ebp, [r+d]`), and `mov ebp, X; jmp [esp+k]` (Wine's msvcr80: continue_after_catch, __wine_longjmp, the jump into an __except block). |
+ | `SETJMP` | `[addr, ...]` | `setjmp` functions linked into the program (a static C runtime): the place after each call to one can be resumed by a `longjmp`. Imported ones (`_setjmp`, `_setjmp3`, `setjmp`) and those a translated C runtime exports are found by name. |
+ | `LONGJMP` | `[addr, ...]` | `longjmp` functions linked into the program: their jumps through a register or memory become `NONLOCAL_JUMPS`. A translated C runtime's `longjmp` is found by name; an imported one is the runtime's own. |
+ | `NORETURN_IMPORTS` | `['ExitProcess', ...]` | Imported functions that never return. |

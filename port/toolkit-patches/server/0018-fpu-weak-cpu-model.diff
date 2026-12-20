@@ -1,0 +1,17 @@
+runtime/cpu: weak references to the cpu = host functions, so the self-test (fpu.c without kernel32x.c) links again
+diff -ruN '--exclude=__pycache__' runtime/cpu/fpu.c ../toolkit/runtime/cpu/fpu.c
+--- a/runtime/cpu/fpu.c
++++ b/runtime/cpu/fpu.c
+@@ -66,9 +66,9 @@
+ #endif
+ __attribute__((weak)) void cpu_cpuid(CPU *c)
+ {
+-    extern int cpu_model_host(void);
+-    extern void cpu_cpuid_host(CPU *c);
+-    if (cpu_model_host()) {             /* option cpu = host (kernel32x.c) */
++    extern int cpu_model_host(void) __attribute__((weak));     /* (weak: the self-test links fpu.c alone) */
++    extern void cpu_cpuid_host(CPU *c) __attribute__((weak));
++    if (cpu_model_host && cpu_cpuid_host && cpu_model_host()) {   /* option cpu = host (kernel32x.c) */
+         cpu_cpuid_host(c);
+         return;
+     }

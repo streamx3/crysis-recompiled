@@ -1,0 +1,44 @@
+runtime: SIMPLIFIED marks on VirtualProtect, LoadIcon/LoadCursor, ClipCursor (success without the full work), a note on FreeEnvironmentStrings
+diff -ruN '--exclude=__pycache__' runtime/win32/kernel32.c ../toolkit/runtime/win32/kernel32.c
+--- a/runtime/win32/kernel32.c
++++ b/runtime/win32/kernel32.c
+@@ -79,6 +79,7 @@
+     return cmdline_w_env;
+ }
+ 
++/* (the environment block is the runtime's own static buffer: nothing to free) */
+ API(KERNEL32, FreeEnvironmentStringsA, 1) { return 1; }
+ API(KERNEL32, FreeEnvironmentStringsW, 1) { return 1; }
+ 
+diff -ruN '--exclude=__pycache__' runtime/win32/kernel32x.c ../toolkit/runtime/win32/kernel32x.c
+--- a/runtime/win32/kernel32x.c
++++ b/runtime/win32/kernel32x.c
+@@ -438,6 +438,8 @@
+ API(KERNEL32, GlobalSize, 1) { return heap_size(process_heap, ARG(0)); }
+ API(KERNEL32, GlobalFlags, 1) { return 0; }
+ 
++/* SIMPLIFIED: the protection is not changed (all program memory stays read-write and no code runs from
++   it: the program is translated), the old protection is reported as PAGE_READWRITE */
+ API(KERNEL32, VirtualProtect, 4)
+ {
+     if (ARG(3)) W32(ARG(3), 0x04);      /* PAGE_READWRITE: all program memory is */
+diff -ruN '--exclude=__pycache__' runtime/win32/user32x.c ../toolkit/runtime/win32/user32x.c
+--- a/runtime/win32/user32x.c
++++ b/runtime/win32/user32x.c
+@@ -328,6 +328,7 @@
+ 
+ /* ------------------------------------------------------------------ cursor, icons, bitmaps */
+ static int cursor_count;
++/* SIMPLIFIED: icons and cursors are handles that name the resource id only (nothing is loaded or drawn) */
+ API(USER32, LoadIconA, 2) { return 0x00011000u + (ARG(1) & 0xffff); }
+ API(USER32, LoadCursorA, 2) { return 0x00012000u + (ARG(1) & 0xffff); }
+ API(USER32, LoadIconW, 2) { return 0x00011000u + (ARG(1) & 0xffff); }
+@@ -343,7 +344,7 @@
+     return (uint32_t)cursor_count;
+ }
+ /* GetCursorPos / SetCursorPos: user32.c (the cursor the runtime keeps) */
+-API(USER32, ClipCursor, 1) { return 1; }
++API(USER32, ClipCursor, 1) { return 1; }                   /* SIMPLIFIED: nothing is clipped */
+ API(USER32, GetClipCursor, 1)                               /* (never clipped: the desktop) */
+ {
+     int w, h;

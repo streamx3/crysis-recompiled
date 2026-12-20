@@ -1,0 +1,179 @@
+# register-jump switches (mov reg,[idx*4+table] / lea ladder), JUMP_TABLES for jmp reg, a warning for every unresolved jmp reg
+diff -ruN a/translator/discover.py b/translator/discover.py
+--- a/translator/discover.py
++++ b/translator/discover.py
+@@ -218,12 +218,53 @@
+             return None
+         return None, mask + 1, targets, 'copy run'
+ 
+-    def jump_table(self, f, i, body_ends):
+-        """jmp dword ptr [idx*4 + table]: returns (table, count, targets, how) or None."""
++    def reg_jump_table(self, f, i, body_ends):
++        """`jmp reg` that is a switch: JUMP_TABLES names it, or the instruction before it is
++        `mov reg, [idx*4 + table]` (the table form, bound found as for `jmp [idx*4 + table]`) or
++        `lea reg, [idx*s + base]` (a jump ladder: slots of s bytes, each a jump padded to s).
++        Returns (table, count, targets, how) or None."""
+         if i.addr in self.jt_override:
+             table, count = self.jt_override[i.addr]
+             return table, count, self._read_table(table, count), 'config'
+-        op = i.ops[0]
++        r = i.ops[0][1]
++        p = self._prev(body_ends, i.addr)
++        if p is None or p.mn not in ('mov', 'lea') or len(p.ops) != 2 or p.ops[0][0] != 'r' \
++                or p.ops[0][1] != r or p.ops[1][0] != 'm':
++            return None
++        op = p.ops[1]
++        if p.mn == 'mov':
++            return self.jump_table(f, p, body_ends, op=op)
++        if op[3] is not None or op[4] is None or op[5] not in (4, 8, 16):
++            return None
++        base, step, targets = op[6], op[5], []
++        while len(targets) < 256:
++            t = base + step * len(targets)
++            x, ok = t, False
++            while x < t + step:
++                j = self.dec.at(x)
++                if j is None:
++                    break
++                x = j.next
++                if j.mn in ('jmp', 'ret'):
++                    # the rest of the slot is padding
++                    while x < t + step and self.pe.u8(x) == 0x90:
++                        x += 1
++                    ok = x == t + step
++                    break
++            if not ok:
++                break
++            targets.append(t)
++        if not targets:
++            return None
++        return None, len(targets), targets, 'jump ladder'
++
++    def jump_table(self, f, i, body_ends, op=None):
++        """jmp dword ptr [idx*4 + table]: returns (table, count, targets, how) or None. With op: i
++        is `mov reg, op` before a `jmp reg`, and the bound is looked for before i."""
++        if op is None and i.addr in self.jt_override:
++            table, count = self.jt_override[i.addr]
++            return table, count, self._read_table(table, count), 'config'
++        op = op or i.ops[0]
+         if op[0] != 'm' or op[3] is not None or op[4] is None or op[5] != 4:
+             return None
+         idx, table = op[4], op[6]
+@@ -412,10 +453,12 @@
+                     f.import_tails[a] = op[6]
+                 else:
+                     jt = self.jump_table(f, i, body_ends) if op[0] == 'm' else \
+-                        self.copy_run_jump(f, i, body_ends) if op[0] == 'r' else None
+-                    if jt and jt[3] != 'config' and all(t in known and t != entry for t in jt[2]):
++                        (self.reg_jump_table(f, i, body_ends) or self.copy_run_jump(f, i, body_ends)) \
++                        if op[0] == 'r' else None
++                    if jt and jt[3] != 'config' and op[0] == 'm' and all(t in known and t != entry for t in jt[2]):
+                         # a table of functions (also called through elsewhere): a tail call. A table
+-                        # the build lists in JUMP_TABLES stays a bounded switch of tail calls.
++                        # the build lists in JUMP_TABLES stays a bounded switch of tail calls, and so
++                        # does a register jump's (its cases are tail calls).
+                         f.indirect_jumps.add(a)
+                         jt = None
+                     elif jt:
+diff -ruN a/translator/recomp.py b/translator/recomp.py
+--- a/translator/recomp.py
++++ b/translator/recomp.py
+@@ -439,6 +439,30 @@
+     prog.nonlocal_jumps |= fj
+     if fj:
+         print('frame-switching jumps (continuations): %s' % ' '.join('%08x' % a for a in sorted(fj)))
++    # `jmp reg` that is no switch discovery could read and no nonlocal jump: at run time an
++    # indirect tail call, fatal if the target is not a function (JUMP_TABLES / EXTRA_ENTRIES)
++    rj = sorted((a, e) for e, f in funcs.items() for a in f.indirect_jumps
++                if f.insns[a].ops[0][0] == 'r' and a not in prog.nonlocal_jumps)
++    nptr = 0
++    for a, e in rj:
++        # what set the register (the nearest write before the jump in the body): a pointer loaded
++        # from [reg + disp] is MSVC's virtual or function-pointer tail call, which works when the
++        # pointer is a function's; anything else is worth reading (a switch of another shape?)
++        f, r = funcs[e], funcs[e].insns[a].ops[0][1]
++        src = None
++        for b in sorted((b for b in f.insns if a - 64 <= b < a), reverse=True)[:12]:
++            j = f.insns[b]
++            if j.ops and j.ops[0] == ('r', r, 4) and j.mn not in ('cmp', 'test', 'push'):
++                src = j
++                break
++        ptr = src is not None and src.mn == 'mov' and src.ops[1][0] == 'm' and src.ops[1][4] is None \
++            and src.ops[1][3] is not None
++        nptr += ptr
++        print('warning: register jump at %08x (function %08x, %s) not resolved: an indirect tail call%s'
++              % (a, e, f.insns[a].text, ' (target loaded by `%s`: virtual / function-pointer call)' % src.text
++                 if ptr else ' (register set by %s)' % ('`%s`' % src.text if src else 'no instruction just before it: a call result or a value from further up')))
++    if rj:
++        print('register jumps not resolved: %d, %d of them through a pointer loaded from memory' % (len(rj), nptr))
+     if prog.setjmp_places:
+         print('setjmp: %d calls in %d functions; %d translated longjmp jumps' % (
+             sum(len(v) for v in prog.setjmp_places.values()), len(prog.setjmp_places), len(lj_jumps)))
+diff -ruN a/docs/BUILD-CONFIG.md b/docs/BUILD-CONFIG.md
+--- a/docs/BUILD-CONFIG.md
++++ b/docs/BUILD-CONFIG.md
+@@ -20,7 +20,7 @@
+ | --- | --- | --- |
+ | `EXTRA_ENTRIES` | `[addr, ...]` | Function entries discovery can't reach (only called through pointers it can't see). |
+ | `NOT_ENTRIES` | `[addr, ...]` | Addresses that look like code pointers but aren't functions. |
+-| `JUMP_TABLES` | `{jmp_addr: (table, count)}` | Switch tables whose size the translator can't work out. A listed table stays a bounded switch even when every entry is a function (its cases become tail calls); an unlisted table of functions is an indirect tail call. |
++| `JUMP_TABLES` | `{jmp_addr: (table, count)}` | Switch tables whose size the translator can't work out. A listed table stays a bounded switch even when every entry is a function (its cases become tail calls); an unlisted table of functions is an indirect tail call. Also read for `jmp reg` (keyed by the jump's address): discovery itself reads `mov reg, [idx*4+table]; jmp reg` and the jump ladder `lea reg, [idx*8+base]; jmp reg`, and prints `warning: register jump at ... not resolved` for every other `jmp reg` that is no nonlocal jump. |
+ | `NONLOCAL_JUMPS` | `[addr, ...]` | Jumps through a register or memory that leave the function for a place in a live one (exception continuations, a `longjmp`'s last jump): the runtime resumes the function that holds the place. |
+ | `SETJMP` | `[addr, ...]` | `setjmp` functions linked into the program (a static C runtime): the place after each call to one can be resumed by a `longjmp`. Imported ones (`_setjmp`, `_setjmp3`, `setjmp`) and those a translated C runtime exports are found by name. |
+ | `LONGJMP` | `[addr, ...]` | `longjmp` functions linked into the program: their jumps through a register or memory become `NONLOCAL_JUMPS`. A translated C runtime's `longjmp` is found by name; an imported one is the runtime's own. |
+diff -ruN a/tests/selftest/cases.s b/tests/selftest/cases.s
+--- a/tests/selftest/cases.s
++++ b/tests/selftest/cases.s
+@@ -403,6 +403,52 @@
+         .p2align 2
+ switch_table:
+         .long 2b, 3b, 4b, 5b, 2b, 3b, 4b, 5b
++        .p2align 4
++# a switch through a register, `mov reg, [table + idx*4]; jmp reg` after its bound check (Intel's
++# ijl15.dll), and a jump ladder, `lea reg, [base + idx*8]; jmp reg` into 8-byte slots of `jmp rel32`
++# and nop padding: discovery reads both as switches (not indirect tail calls into non-functions)
++case_switch_reg:
++        and eax, 7
++        cmp eax, 5
++        ja 6f
++        mov edx, [switch_table_reg + eax * 4]
++        jmp edx
++2:      mov ecx, 20
++        ret
++3:      mov ecx, 21
++        ret
++4:      mov ecx, 22
++        ret
++6:      mov ecx, 23
++        ret
++        .p2align 2
++switch_table_reg:
++        .long 2b, 3b, 4b, 4b, 3b, 2b
++        .p2align 4
++case_jump_ladder:
++        and eax, 3
++        lea edx, [ladder + eax * 8]
++        jmp edx
++ladder: .byte 0xe9
++        .long 2f - (. + 4)
++        nop; nop; nop
++        .byte 0xe9
++        .long 3f - (. + 4)
++        nop; nop; nop
++        .byte 0xe9
++        .long 4f - (. + 4)
++        nop; nop; nop
++        .byte 0xe9
++        .long 5f - (. + 4)
++        nop; nop; nop
++2:      mov ecx, 30
++        ret
++3:      mov ecx, 31
++        ret
++4:      mov ecx, 32
++        ret
++5:      mov ecx, 33
++        ret
+         .p2align 4
+ case_loop:
+         mov ecx, eax

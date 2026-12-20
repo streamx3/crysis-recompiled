@@ -1,0 +1,4 @@
+0x401010 cmp_int (mkexe.py)
+0x401030 set_flag (mkexe.py)
+0x401040 once_fn (mkexe.py)
+0x401060 fls_cb (mkexe.py)

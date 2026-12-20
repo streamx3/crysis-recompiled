@@ -1,0 +1,312 @@
+runtime: cached game-folder listings for case-insensitive lookups (map load 6-73 s), real SetFileAttributes read-only bit, DisableThreadLibraryCalls, SetConsoleCtrlHandler list + control events on a new thread
+diff -ruN '--exclude=__pycache__' runtime/win32/files.c ../toolkit/runtime/win32/files.c
+--- a/runtime/win32/files.c
++++ b/runtime/win32/files.c
+@@ -68,6 +68,52 @@
+     return 1;
+ }
+ 
++#ifndef _WIN32
++/* Listings of game-folder directories, read once (the game probes thousands of loose files that are
++   not there; reading the whole folder for each, on exFAT, made a map load take 6 to 70 s depending on
++   the machine's load). Key: the host directory path; value: its entry names. */
++typedef struct DirList { char *path; char **names; int n; struct DirList *next; } DirList;
++static DirList *dir_cache[1024];
++static pthread_mutex_t dir_cache_lock = PTHREAD_MUTEX_INITIALIZER;
++
++static unsigned dir_hash(const char *s)
++{
++    unsigned h = 2166136261u;
++    for (; *s; s++) h = (h ^ (unsigned char)*s) * 16777619u;
++    return h & 1023;
++}
++
++/* the real name of `name` (any case) in directory `dir`, or NULL */
++static const char *dir_cache_find(const char *dir, const char *name)
++{
++    unsigned h = dir_hash(dir);
++    pthread_mutex_lock(&dir_cache_lock);
++    DirList *l = dir_cache[h];
++    while (l && strcmp(l->path, dir)) l = l->next;
++    if (!l) {
++        l = calloc(1, sizeof *l);
++        l->path = strdup(dir);
++        DIR *d = opendir(dir);
++        if (d) {
++            int cap = 0;
++            struct dirent *e;
++            while ((e = readdir(d))) {
++                if (l->n == cap) { cap = cap ? cap * 2 : 16; l->names = realloc(l->names, cap * sizeof *l->names); }
++                l->names[l->n++] = strdup(e->d_name);
++            }
++            closedir(d);
++        }
++        l->next = dir_cache[h];
++        dir_cache[h] = l;
++    }
++    const char *r = NULL;
++    for (int i = 0; i < l->n && !r; i++)
++        if (!strcasecmp(l->names[i], name)) r = l->names[i];
++    pthread_mutex_unlock(&dir_cache_lock);
++    return r;                           /* (entries are never freed) */
++}
++#endif
++
+ /* Find `rel` under `base` ignoring case; writes the real host path. Returns 1 if it exists.
+    If only the parent exists, writes the path with the last component as given. */
+ static int resolve_ci(const char *base, const char *rel, char *out, size_t n)
+@@ -84,6 +130,7 @@
+     struct stat st;
+     return stat(out, &st) == 0;
+ #else
++    int cached = base == game_dir;      /* the game folder is never written: its listings can be kept */
+     char cur[2048];
+     snprintf(cur, sizeof cur, "%s", base);
+     char tmp[1024];
+@@ -95,8 +142,19 @@
+         snprintf(next, sizeof next, "%s/%s", cur, t);
+         struct stat st;
+         if (exists && stat(next, &st) != 0) {
+-            DIR *d = opendir(cur);
+             int found = 0;
++            if (cached) {
++                const char *real = dir_cache_find(cur, t);
++                if (real) {
++                    snprintf(next, sizeof next, "%s/%s", cur, real);
++                    found = 1;
++                }
++                if (!found)
++                    exists = 0;
++                snprintf(cur, sizeof cur, "%s", next);
++                continue;
++            }
++            DIR *d = opendir(cur);
+             if (d) {
+                 struct dirent *e;
+                 while ((e = readdir(d))) {
+@@ -868,6 +926,8 @@
+     snprintf(user, sizeof user, "%s/", user_dir);
+     if (!S_ISDIR(st.st_mode) && strncmp(host, user, strlen(user)))
+         a |= 0x01;                                              /* the game folder is read-only */
++    else if (!S_ISDIR(st.st_mode) && !(st.st_mode & S_IWUSR))
++        a |= 0x01;                                              /* made read-only (SetFileAttributes) */
+     return a;
+ }
+ 
+@@ -889,8 +949,36 @@
+ 
+ API(KERNEL32, GetFileAttributesA, 1) { return get_attrs(gstr(ARG(0))); }
+ API(KERNEL32, GetFileAttributesW, 1) { char b[1024]; return get_attrs(gwstr(ARG(0), b, sizeof b)); }
+-API(KERNEL32, SetFileAttributesA, 2) { return get_attrs(gstr(ARG(0))) != 0xffffffffu; }
+-API(KERNEL32, SetFileAttributesW, 2) { char b[1024]; return get_attrs(gwstr(ARG(0), b, sizeof b)) != 0xffffffffu; }
++/* SetFileAttributes: FILE_ATTRIBUTE_READONLY is kept as the host file's write permission (a game-folder
++   file that is made writable is copied to the user folder first, as a write would). SIMPLIFIED: the other
++   bits (hidden, system, archive, ...) are accepted and not stored; GetFileAttributes derives them. */
++static int set_attrs(const char *win, uint32_t want)
++{
++    char host[2048];
++    uint32_t a = get_attrs(win);
++    if (a == 0xffffffffu)
++        return 0;
++    LOG(LOG_FILE, "SetFileAttributes(\"%s\", %x)", win, want);
++    if (a & 0x10)
++        return 1;                                       /* (a folder: nothing kept) */
++    if (!!(a & 1) == !!(want & 1))
++        return 1;
++    if (!path_to_host(win, host, sizeof host, !(want & 1)))   /* (clearing it: the user folder's copy) */
++        return 1;                                       /* (setting it on a game-folder file: it already is) */
++    struct stat st;
++    char user[2048];
++    snprintf(user, sizeof user, "%s/", user_dir);
++    if (strncmp(host, user, strlen(user)) || stat(host, &st) != 0)
++        return 1;
++    mode_t m = want & 1 ? st.st_mode & ~(mode_t)(S_IWUSR | S_IWGRP | S_IWOTH) : st.st_mode | S_IWUSR;
++    if (chmod(host, m & 07777) != 0) {
++        set_last_error(5);
++        return 0;
++    }
++    return 1;
++}
++API(KERNEL32, SetFileAttributesA, 2) { return set_attrs(gstr(ARG(0)), ARG(1)); }
++API(KERNEL32, SetFileAttributesW, 2) { char b[1024]; return set_attrs(gwstr(ARG(0), b, sizeof b), ARG(1)); }
+ 
+ static int make_dir(const char *win)
+ {
+diff -ruN '--exclude=__pycache__' runtime/win32/kernel32x.c ../toolkit/runtime/win32/kernel32x.c
+--- a/runtime/win32/kernel32x.c
++++ b/runtime/win32/kernel32x.c
+@@ -343,7 +343,16 @@
+ /* ------------------------------------------------------------------ errors, misc */
+ API(KERNEL32, SetLastError, 1) { set_last_error(ARG(0)); return 0; }
+ API(KERNEL32, SetErrorMode, 1) { return 0; }
+-API(KERNEL32, DisableThreadLibraryCalls, 1) { return 1; }
++API(KERNEL32, DisableThreadLibraryCalls, 1)
++{
++    extern int module_disable_thread_calls(uint32_t base);
++    LOG(LOG_API, "DisableThreadLibraryCalls(%08x)", ARG(0));
++    if (!module_disable_thread_calls(ARG(0))) {
++        set_last_error(126);            /* ERROR_MOD_NOT_FOUND */
++        return 0;
++    }
++    return 1;
++}
+ API(KERNEL32, DebugBreak, 0) { LOG(LOG_ALWAYS, "DebugBreak from %08x (ignored)", R32(c->esp)); return 0; }
+ API(KERNEL32, Beep, 2) { return 1; }
+ API(KERNEL32, FatalExit, 1) { LOG(LOG_ALWAYS, "FatalExit(%d)", (int)ARG(0)); process_exit((int)ARG(0)); }
+@@ -712,7 +721,59 @@
+ API(KERNEL32, GetConsoleOutputCP, 0) { return 437; }
+ API(KERNEL32, GetConsoleMode, 2) { set_last_error(6); return 0; }
+ API(KERNEL32, SetConsoleMode, 2) { set_last_error(6); return 0; }
+-API(KERNEL32, SetConsoleCtrlHandler, 2) { return 1; }
++/* Console control handlers (SetConsoleCtrlHandler): a list, called last registered first on a new
++   thread when a control event comes (console_ctrl_event, sync.c: the port's SIGINT/SIGTERM), as
++   Windows' CtrlRoutine; SetConsoleCtrlHandler(NULL, TRUE) makes CTRL_C_EVENT ignored. */
++static uint32_t ctrl_handlers[64];
++static int nctrl_handlers, ctrl_c_ignored;
++static pthread_mutex_t ctrl_lock = PTHREAD_MUTEX_INITIALIZER;
++API(KERNEL32, SetConsoleCtrlHandler, 2)
++{
++    uint32_t fn = ARG(0), add = ARG(1);
++    int ok = 1;
++    pthread_mutex_lock(&ctrl_lock);
++    if (!fn)
++        ctrl_c_ignored = add != 0;
++    else if (add) {
++        if (nctrl_handlers < 64)
++            ctrl_handlers[nctrl_handlers++] = fn;
++        else
++            ok = 0, set_last_error(8);
++    } else {
++        int i = nctrl_handlers - 1;
++        while (i >= 0 && ctrl_handlers[i] != fn) i--;
++        if (i < 0)
++            ok = 0, set_last_error(87);
++        else {
++            memmove(&ctrl_handlers[i], &ctrl_handlers[i + 1], (size_t)(nctrl_handlers - i - 1) * 4);
++            nctrl_handlers--;
++        }
++    }
++    pthread_mutex_unlock(&ctrl_lock);
++    LOG(LOG_ALWAYS, "SetConsoleCtrlHandler(%08x, %u) from %08x -> %d", fn, add, R32(c->esp), ok);
++    return ok;
++}
++/* the handlers for event `ev` on guest thread c, last registered first: 1 when one returned TRUE */
++int console_ctrl_dispatch(CPU *c, uint32_t ev)
++{
++    pthread_mutex_lock(&ctrl_lock);
++    int ignored = ev == 0 && ctrl_c_ignored;
++    pthread_mutex_unlock(&ctrl_lock);
++    if (ignored)
++        return 1;
++    for (int i = 63; i >= 0; i--) {
++        pthread_mutex_lock(&ctrl_lock);
++        uint32_t fn = i < nctrl_handlers ? ctrl_handlers[i] : 0;
++        pthread_mutex_unlock(&ctrl_lock);
++        if (!fn)
++            continue;
++        uint32_t r = guest_call(c, fn, 1, ev);
++        LOG(LOG_ALWAYS, "console control handler %08x(%u) -> %u", fn, ev, r);
++        if (r)
++            return 1;
++    }
++    return 0;
++}
+ API(KERNEL32, GetNumberOfConsoleInputEvents, 2) { set_last_error(6); return 0; }
+ API(KERNEL32, PeekConsoleInputA, 4) { set_last_error(6); return 0; }
+ API(KERNEL32, ReadConsoleInputA, 4) { set_last_error(6); return 0; }
+diff -ruN '--exclude=__pycache__' runtime/win32/main.c ../toolkit/runtime/win32/main.c
+--- a/runtime/win32/main.c
++++ b/runtime/win32/main.c
+@@ -1023,6 +1023,13 @@
+     _exit(status);
+ }
+ 
++/* ExitProcess from a thread of the program (the console control default handler) */
++void process_exit_detach(CPU *c, int code)
++{
++    (void)c;
++    game_exit(code);
++}
++
+ extern void sync_init(void);
+ extern void files_init(void);
+ 
+@@ -1070,6 +1077,19 @@
+    first) before its entry point, and for the others when the program loads them (LoadLibrary);
+    THREAD_ATTACH / THREAD_DETACH to every started DLL as threads come and go. */
+ static unsigned char module_attached[64];
++static unsigned char module_no_thread_calls[64];   /* DisableThreadLibraryCalls */
++
++/* DisableThreadLibraryCalls(module): no more DLL_THREAD_ATTACH/DETACH calls of its DllMain (its TLS
++   callbacks still run, as Windows' LdrpInitializeThread). 0 if `base` is no translated DLL. */
++int module_disable_thread_calls(uint32_t base)
++{
++    for (int i = 1; i < module_count && i < 64; i++)
++        if (module_table[i].is_dll && module_table[i].base == base) {
++            module_no_thread_calls[i] = 1;
++            return 1;
++        }
++    return 0;
++}
+ 
+ int module_started(const ModuleEntry *m)
+ {
+@@ -1107,7 +1127,7 @@
+     for (int i = 1; i < module_count && i < 64; i++)
+         if (module_attached[i]) {
+             tls_callbacks(c, &module_table[i], (uint32_t)reason);
+-            if (module_table[i].entry)
++            if (module_table[i].entry && !module_no_thread_calls[i])
+                 guest_call(c, module_table[i].entry, 3, module_table[i].base, (uint32_t)reason, 0u);
+         }
+     tls_callbacks(c, &module_table[0], (uint32_t)reason);
+diff -ruN '--exclude=__pycache__' runtime/win32/sync.c ../toolkit/runtime/win32/sync.c
+--- a/runtime/win32/sync.c
++++ b/runtime/win32/sync.c
+@@ -529,6 +529,46 @@
+     return NULL;
+ }
+ 
++/* A console control event (CTRL_C_EVENT 0, CTRL_CLOSE_EVENT 2: the port's SIGINT/SIGTERM): as Windows,
++   a new thread of the process (CtrlRoutine) runs the registered handlers, last registered first
++   (kernel32x.c console_ctrl_dispatch). If none handles it, or it is CTRL_CLOSE_EVENT (the process
++   ends after its handlers either way), the default handler: ExitProcess(STATUS_CONTROL_C_EXIT). */
++static void *ctrl_thread_main(void *arg)
++{
++    Thread *t = arg;
++    set_current_cpu(t->cpu);
++    fpu_activate(t->cpu);
++    dlls_thread_notify(t->cpu, 2);
++    extern int console_ctrl_dispatch(CPU *c, uint32_t ev);
++    int handled = console_ctrl_dispatch(t->cpu, t->param);
++    LOG(LOG_ALWAYS, "console control event %u %s", t->param, handled ? "handled by the program" :
++        "not handled: the default handler, ExitProcess(0xc000013a)");
++    if (!handled || t->param == 2) {
++        extern void process_exit_detach(CPU *c, int code) __attribute__((noreturn));
++        process_exit_detach(t->cpu, (int)0xc000013au);
++    }
++    tls_thread_end(t->cpu);
++    pthread_mutex_lock(&klock);
++    t->finished = 1;
++    kick();
++    pthread_mutex_unlock(&klock);
++    return NULL;
++}
++void console_ctrl_event(uint32_t ev)
++{
++    Thread *t = calloc(1, sizeof *t);
++    t->cpu = cpu_new(STACK_RESERVE);
++    t->cpu->thread = t;
++    t->param = ev;
++    handle_new(H_THREAD, t);
++    pthread_attr_t at;
++    pthread_attr_init(&at);
++    pthread_attr_setstacksize(&at, 8 << 20);
++    pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
++    pthread_create(&t->pt, &at, ctrl_thread_main, t);
++    pthread_attr_destroy(&at);
++}
++
+ API(KERNEL32, CreateThread, 6)
+ {
+     Thread *t = calloc(1, sizeof *t);
