@@ -3,7 +3,7 @@
 # Valve Proton (DXVK) running inside the Steam Linux Runtime 4.0 container.
 #
 # Usage:
-#   bash run-crysis-proton.sh [64|32] [dx9|dx10] [--windowed] [--size WxH] [--vram MB] [-- extra game args]
+#   bash run-crysis-proton.sh [64|32] [dx9|dx10] [--windowed] [--size WxH] [--vram MB] [--fps] [--wine-d3dx] [-- extra game args]
 # Examples:
 #   bash run-crysis-proton.sh                 # 64-bit, DX9, fullscreen at native resolution
 #   bash run-crysis-proton.sh 32 dx9 --windowed --size 1280x800
@@ -47,7 +47,7 @@ STEAM_CLIENT_DIR="${STEAM_CLIENT_DIR:-$HOME/.steam/root}"      # only read by Pr
 LOG_DIR="${LOG_DIR:-$CR_BASE/logs}"                             # Proton log (PROTON_LOG=1)
 # -----------------------------------------------------------------------------
 
-BITS=64; DX=dx9; FULLSCREEN=1; SIZE=""; VRAM_MB=4096; EXTRA=()
+BITS=64; DX=dx9; FULLSCREEN=1; SIZE=""; VRAM_MB=4096; WINE_D3DX=0; SHOW_FPS=0; EXTRA=()
 while [ $# -gt 0 ]; do
   case "$1" in
     32|64) BITS=$1 ;;
@@ -56,6 +56,8 @@ while [ $# -gt 0 ]; do
     --fullscreen) FULLSCREEN=1 ;;
     --size) SIZE=$2; shift ;;
     --vram) VRAM_MB=$2; shift ;;
+    --wine-d3dx) WINE_D3DX=1 ;;
+    --fps) SHOW_FPS=1 ;;
     --) shift; EXTRA=("$@"); break ;;
     -h|--help) sed -n '2,31p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
@@ -94,6 +96,13 @@ export PROTON_LOG="${PROTON_LOG:-1}" PROTON_LOG_DIR="$LOG_DIR"
 # DXVK reports all shared system memory (tens of GB) as video memory to the 2008 engine;
 # cap it at a value the engine was designed for (precaution; DX9 already reports ~4 GB).
 export DXVK_CONFIG="${DXVK_CONFIG:-dxgi.maxDeviceMemory = $VRAM_MB; dxgi.maxSharedMemory = $VRAM_MB}"
+# --fps: DXVK draws a frames-per-second counter in the top-left corner (DirectX 9 and 10).
+[ "$SHOW_FPS" = 1 ] && export DXVK_HUD="${DXVK_HUD:-fps}"
+# The game compiles some shaders at run time through d3dx9_34 / d3dx10_34 / d3dcompiler_34.
+# Prefer Microsoft's DLLs when install-ms-d3dx.sh has put them into the prefix ("n,b" falls back
+# to Wine's own versions when they are absent); --wine-d3dx forces Wine's versions for comparison.
+if [ "$WINE_D3DX" = 1 ]; then D3DX_ORDER=b; else D3DX_ORDER=n,b; fi
+export WINEDLLOVERRIDES="d3dx9_34,d3dx10_34,d3dcompiler_34=$D3DX_ORDER${WINEDLLOVERRIDES:+;$WINEDLLOVERRIDES}"
 
 ARGS=(-"$DX" +r_fullscreen "$FULLSCREEN" +r_width "$W" +r_height "$H" "${EXTRA[@]}")
 echo "Crysis $BIN $DX ${W}x${H} fullscreen=$FULLSCREEN  (Proton log: $LOG_DIR, Game.log: $GAME_DIR/Game.log)"
