@@ -1,0 +1,858 @@
+==== x86_64 runtime/win32/advapi32.c (rc=1, 19 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/advapi32.c:230:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  230 | API(ADVAPI32, RegOpenKeyExA, 5) { return reg_open(ARG(0), gstr(ARG(1)), ARG(4)); }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/advapi32.c:231:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  231 | API(ADVAPI32, RegOpenKeyExW, 5)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/advapi32.c:245:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  245 | API(ADVAPI32, RegCreateKeyExA, 9) { return reg_create(ARG(0), gstr(ARG(1)), ARG(7), ARG(8)); }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+==== x86_64 runtime/win32/dinput.c (rc=1, 3 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/dinput.c:2668:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+ 2668 | API(DINPUT, DirectInputCreateA, 4)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/dinput.c:2695:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+ 2695 | API(DINPUT, DirectInputCreateEx, 5)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/dinput.c:2754:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+ 2754 | API(DINPUT8, DirectInput8Create, 5)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+==== x86_64 runtime/win32/dsound.c (rc=1, 12 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/dsound.c:1986:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+ 1986 | API(DSOUND, 1, 3)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/dsound.c:2006:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+ 2006 | API(DSOUND, 11, 3)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/dsound.c:2023:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+ 2023 | API(DSOUND, DirectSoundCreate, 3) { return w_DSOUND_1_body(c); }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+==== x86_64 runtime/win32/eh.c (rc=1, 14 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/eh.c:155:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  155 | API(KERNEL32, RaiseException, 4)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/eh.c:262:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  262 | API(KERNEL32, RtlUnwind, 4)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/eh.c:352:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  352 | SETJMP_DLL(MSVCRT)
+      | ^
+./build/mac-test/antistatic/runtime/win32/eh.c:309:5: note: expanded from macro 'SETJMP_DLL'
+  309 |     API_CDECL(dll, _setjmp) { setjmp_save(c, ARG(0)); return 0; } \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:101:30: note: expanded from macro 'API_CDECL'
+  101 | #define API_CDECL(dll, name) HOSTFN(w_##dll##_##name, 0)
+      |                              ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+==== x86_64 runtime/win32/files.c (rc=1, 20 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/files.c:53:84: warning: adding 'int' to a string does not append to the string [-Wstring-plus-int]
+   53 |     if (drive && !strcasecmp(drive, "C:") && nc >= 1 && !strcasecmp(comp[0], VROOT + 3))
+      |                                                                              ~~~~~~^~~
+./build/mac-test/antistatic/runtime/win32/files.c:53:84: note: use array indexing to silence this warning
+   53 |     if (drive && !strcasecmp(drive, "C:") && nc >= 1 && !strcasecmp(comp[0], VROOT + 3))
+      |                                                                                    ^  
+      |                                                                              &     [  ]
+./build/mac-test/antistatic/runtime/win32/files.c:380:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  380 | API(KERNEL32, CreateFileA, 7) { return create_file(gstr(ARG(0)), ARG(1), ARG(4), "CreateFileA"); }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/files.c:381:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  381 | API(KERNEL32, CreateFileW, 7) { char b[1024]; return create_file(gwstr(ARG(0), b, sizeof b), ARG(1), ARG(4), "CreateFileW"); }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/files.c:386:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  386 | API(KERNEL32, OpenFile, 3)
+      | ^
+==== x86_64 runtime/win32/gdi32.c (rc=1, 20 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/gdi32.c:115:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  115 | API(GDI32, GetStockObject, 1) { stock_init(); return ARG(0) < 20 ? stock[ARG(0)] : 0; }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/gdi32.c:117:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  117 | API(GDI32, CreateCompatibleDC, 1)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/gdi32.c:134:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  134 | API(GDI32, CreateDCA, 4) { return create_dc(gstr(ARG(0)), gstr(ARG(1))); }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+==== x86_64 runtime/win32/kernel32.c (rc=1, 20 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/kernel32.c:27:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   27 | API(KERNEL32, GetLastError, 0) { return get_last_error(); }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/kernel32.c:29:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   29 | API(KERNEL32, CloseHandle, 1)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/kernel32.c:49:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   49 | API(KERNEL32, GetCommandLineA, 0)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+==== x86_64 runtime/win32/kernel32x.c (rc=1, 20 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/kernel32x.c:58:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   58 | API(KERNEL32, GetVersionExA, 1) { return get_version(ARG(0), 0); }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/kernel32x.c:59:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   59 | API(KERNEL32, GetVersionExW, 1) { return get_version(ARG(0), 1); }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/kernel32x.c:61:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   61 | API(KERNEL32, IsProcessorFeaturePresent, 1)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+==== x86_64 runtime/win32/main.c (rc=1, 1 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/main.c:641:48: error: use of undeclared identifier 'MAP_FIXED_NOREPLACE'
+  641 |                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+      |                                                ^~~~~~~~~~~~~~~~~~~
+1 error generated.
+==== x86_64 runtime/win32/mem.c (rc=1, 1 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/mem.c:26:66: error: use of undeclared identifier 'MAP_FIXED_NOREPLACE'
+   26 |                    MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
+      |                                                                  ^~~~~~~~~~~~~~~~~~~
+1 error generated.
+==== x86_64 runtime/win32/ole32.c (rc=1, 20 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/ole32.c:21:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   21 | API(OLE32, CoInitialize, 1) { return 0; }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/ole32.c:22:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   22 | API(OLE32, CoUninitialize, 0) { return 0; }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/ole32.c:24:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   24 | API(OLE32, CoCreateGuid, 1)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+==== x86_64 runtime/win32/pacing.c (rc=1, 2 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/pacing.c:49:12: error: call to undeclared function 'clock_nanosleep'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+   49 |     while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, NULL) == EINTR) {}
+      |            ^
+./build/mac-test/antistatic/runtime/win32/pacing.c:49:45: error: use of undeclared identifier 'TIMER_ABSTIME'
+   49 |     while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, NULL) == EINTR) {}
+      |                                             ^~~~~~~~~~~~~
+2 errors generated.
+==== x86_64 runtime/win32/prof.c (rc=1, 4 errors; first 40 lines)
+In file included from ./build/mac-test/antistatic/runtime/win32/prof.c:13:
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/ucontext.h:51:2: error: The deprecated ucontext routines require _XOPEN_SOURCE to be defined
+   51 | #error The deprecated ucontext routines require _XOPEN_SOURCE to be defined
+      |  ^
+./build/mac-test/antistatic/runtime/win32/prof.c:30:48: error: member reference type 'struct __darwin_mcontext64 *' is a pointer; did you mean to use '->'?
+   30 |         samples[i] = (uintptr_t)uc->uc_mcontext.gregs[REG_RIP];
+      |                                 ~~~~~~~~~~~~~~~^
+      |                                                ->
+./build/mac-test/antistatic/runtime/win32/prof.c:30:49: error: no member named 'gregs' in 'struct __darwin_mcontext64'
+   30 |         samples[i] = (uintptr_t)uc->uc_mcontext.gregs[REG_RIP];
+      |                                 ~~~~~~~~~~~~~~~ ^
+./build/mac-test/antistatic/runtime/win32/prof.c:30:55: error: use of undeclared identifier 'REG_RIP'
+   30 |         samples[i] = (uintptr_t)uc->uc_mcontext.gregs[REG_RIP];
+      |                                                       ^~~~~~~
+4 errors generated.
+==== x86_64 runtime/win32/res.c (rc=1, 12 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/res.c:88:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   88 | API(KERNEL32, FindResourceA, 3) { return find_res(ARG(0), ARG(1), ARG(2), -1); }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/res.c:89:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   89 | API(KERNEL32, FindResourceW, 3)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/res.c:96:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   96 | API(KERNEL32, FindResourceExA, 4) { return find_res(ARG(0), ARG(2), ARG(1), (int)(ARG(3) & 0xffff)); }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+==== x86_64 runtime/win32/shlwapi.c (rc=1, 10 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/shlwapi.c:15:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   15 | API(SHLWAPI, PathFindFileNameA, 1) { return ARG(0) ? file_name_of(ARG(0)) : 0; }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/shlwapi.c:17:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   17 | API(SHLWAPI, PathFindExtensionA, 1)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/shlwapi.c:28:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   28 | API(SHLWAPI, PathRemoveExtensionA, 1)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+==== x86_64 runtime/win32/storage.c (rc=1, 2 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/storage.c:959:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  959 | API(OLE32, StgOpenStorage, 6)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/storage.c:1000:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+ 1000 | API(OLE32, StgCreateDocfile, 4)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+2 errors generated.
+==== x86_64 runtime/win32/sync.c (rc=1, 20 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/sync.c:191:68: warning: 'syscall' is deprecated: first deprecated in macOS 10.12 - syscall(2) is unsupported; please switch to a supported interface. For SYS_kdebug_trace use kdebug_signpost(). [-Wdeprecated-declarations]
+  191 |     int k = snprintf(head, sizeof head, "--- thread %ld:\n", (long)syscall(SYS_gettid));
+      |                                                                    ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/unistd.h:754:6: note: 'syscall' has been explicitly marked deprecated here
+  754 | int      syscall(int, ...);
+      |          ^
+./build/mac-test/antistatic/runtime/win32/sync.c:215:17: warning: 'syscall' is deprecated: first deprecated in macOS 10.12 - syscall(2) is unsupported; please switch to a supported interface. For SYS_kdebug_trace use kdebug_signpost(). [-Wdeprecated-declarations]
+  215 |                 syscall(SYS_tgkill, getpid(), atoi(e->d_name), SIGUSR2);
+      |                 ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/unistd.h:754:6: note: 'syscall' has been explicitly marked deprecated here
+  754 | int      syscall(int, ...);
+      |          ^
+./build/mac-test/antistatic/runtime/win32/sync.c:215:25: error: use of undeclared identifier 'SYS_tgkill'
+  215 |                 syscall(SYS_tgkill, getpid(), atoi(e->d_name), SIGUSR2);
+      |                         ^~~~~~~~~~
+./build/mac-test/antistatic/runtime/win32/sync.c:394:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  394 | API(KERNEL32, CreateEventA, 4)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/sync.c:404:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  404 | API(KERNEL32, OpenEventW, 3)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+==== x86_64 runtime/win32/user32.c (rc=1, 20 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/user32.c:110:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  110 | API(USER32, RegisterClassA, 1)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/user32.c:117:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  117 | API(USER32, RegisterClassExA, 1)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/user32.c:125:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  125 | API(USER32, RegisterClassExW, 1)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+==== x86_64 runtime/win32/user32x.c (rc=1, 20 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/user32x.c:13:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   13 | API(USER32, SetRect, 5) { W32(ARG(0), ARG(1)); W32(ARG(0) + 4, ARG(2)); W32(ARG(0) + 8, ARG(3)); W32(ARG(0) + 12, ARG(4)); return 1; }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/user32x.c:14:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   14 | API(USER32, SetRectEmpty, 1) { memset(gptr(ARG(0)), 0, 16); return 1; }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/user32x.c:15:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   15 | API(USER32, CopyRect, 2) { if (!ARG(0) || !ARG(1)) return 0; memmove(gptr(ARG(0)), gptr(ARG(1)), 16); return 1; }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+==== x86_64 runtime/win32/winmisc.c (rc=1, 20 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/winmisc.c:14:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   14 | API(USER32, LoadStringA, 4)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/winmisc.c:38:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   38 | API(USER32, wvsprintfA, 3)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/winmisc.c:47:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   47 | API(GDI32, CreatePalette, 1) { return 0x00016000u; }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+==== x86_64 runtime/win32/winmm.c (rc=1, 20 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/winmm.c:16:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   16 | API(WINMM, timeGetTime, 0) { return clock_spin_poll(mm_now(), mm_now); }   /* (pacing.c) */
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/winmm.c:17:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   17 | API(WINMM, timeBeginPeriod, 1) { return 0; }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/winmm.c:18:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   18 | API(WINMM, timeEndPeriod, 1) { return 0; }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:87:31: note: expanded from macro 'API'
+   87 | #define API(dll, name, nargs) HOSTFN(w_##dll##_##name, nargs)
+      |                               ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+==== x86_64 runtime/win32/winmore.c (rc=1, 20 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/winmore.c:33:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   33 | API_WEAK(IPHLPAPI, GetAdaptersInfo, 2) { if (ARG(1)) W32(ARG(1), 0); return 232; }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:91:5: note: expanded from macro 'API_WEAK'
+   91 |     API_NAME(w_##dll##_##name) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/winmore.c:36:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   36 | API_WEAK(KERNEL32, GetFileAttributesExA, 3)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:91:5: note: expanded from macro 'API_WEAK'
+   91 |     API_NAME(w_##dll##_##name) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/winmore.c:57:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   57 | API_WEAK(OLE32, CoInitializeSecurity, 9) { return 0; }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:91:5: note: expanded from macro 'API_WEAK'
+   91 |     API_NAME(w_##dll##_##name) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/winmore.c:59:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   59 | API_WEAK(OLE32, CoSetProxyBlanket, 8) { return 0; }
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:91:5: note: expanded from macro 'API_WEAK'
+==== x86_64 runtime/win32/xinput.c (rc=1, 3 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/win32/xinput.c:48:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   48 | API_WEAK(XINPUT1_3, 2, 2)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:91:5: note: expanded from macro 'API_WEAK'
+   91 |     API_NAME(w_##dll##_##name) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/xinput.c:68:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   68 | API_WEAK(XINPUT1_3, 3, 2)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:91:5: note: expanded from macro 'API_WEAK'
+   91 |     API_NAME(w_##dll##_##name) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/win32/xinput.c:84:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+   84 | API_WEAK(XINPUT1_3, 4, 3)
+      | ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:91:5: note: expanded from macro 'API_WEAK'
+   91 |     API_NAME(w_##dll##_##name) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+3 errors generated.
+==== x86_64 runtime/rewrite/audit.c (rc=1, 1 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/rewrite/audit.c:107:10: fatal error: 'sys/prctl.h' file not found
+  107 | #include <sys/prctl.h>
+      |          ^~~~~~~~~~~~~
+1 error generated.
+==== x86_64 runtime/rewrite/fncheck.c (rc=1, 3 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/rewrite/fncheck.c:695:21: error: call to undeclared function 'gettid'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+  695 |     int tid0 = (int)gettid();
+      |                     ^
+./build/mac-test/antistatic/runtime/rewrite/fncheck.c:776:12: error: call to undeclared function 'process_vm_readv'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+  776 |     return process_vm_readv(pid, &l, 1, &rm, 1, 0) == (ssize_t)n;
+      |            ^
+./build/mac-test/antistatic/runtime/rewrite/fncheck.c:1183:21: error: call to undeclared function 'gettid'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+ 1183 |     int tid0 = (int)gettid();
+      |                     ^
+3 errors generated.
+==== x86_64 runtime/music/mss32.c (rc=1, 20 errors; first 40 lines)
+./build/mac-test/antistatic/runtime/music/mss32.c:481:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  481 | AIL(startup, 0) { LOGS("AIL_startup"); set_error(""); return 1; }
+      | ^
+./build/mac-test/antistatic/runtime/music/mss32.c:460:22: note: expanded from macro 'AIL'
+  460 | #define AIL(name, n) HOSTFN(w_MSS32__AIL_##name##_##n, (n) / 4)
+      |                      ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/music/mss32.c:483:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  483 | AIL(shutdown, 0)
+      | ^
+./build/mac-test/antistatic/runtime/music/mss32.c:460:22: note: expanded from macro 'AIL'
+  460 | #define AIL(name, n) HOSTFN(w_MSS32__AIL_##name##_##n, (n) / 4)
+      |                      ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'
+   80 |         __attribute__((section(API_NAMES_SECTION), aligned(sizeof(void *)))) = {#fname, fname};
+      |                                ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:70:27: note: expanded from macro 'API_NAMES_SECTION'
+   70 | #define API_NAMES_SECTION "api_names"  /* __start_api_names .. __stop_api_names */
+      |                           ^
+./build/mac-test/antistatic/runtime/music/mss32.c:491:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  491 | AIL(set_redist_directory, 4)
+      | ^
+./build/mac-test/antistatic/runtime/music/mss32.c:460:22: note: expanded from macro 'AIL'
+  460 | #define AIL(name, n) HOSTFN(w_MSS32__AIL_##name##_##n, (n) / 4)
+      |                      ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:83:5: note: expanded from macro 'HOSTFN'
+   83 |     API_NAME(fname) \
+      |     ^
+./build/mac-test/antistatic/runtime/win32/runtime.h:80:32: note: expanded from macro 'API_NAME'

@@ -1,0 +1,9 @@
+sizeof(long double): 8
+int: 1.895 (checksum 3524ae169cf4eb08, n=85950822, best 0.163 s)
+double: 1.240 (checksum 3fb99999999e1152, n=201697486, best 0.250 s)
+longdouble: 1.240 (checksum 3fb99999999e1152, n=201554387, best 0.250 s)
+sqrt: 0.930 (checksum 42856375d503e0f3, n=268898162, best 0.250 s)
+mem32: 1.781 (checksum ef52582a9dfc84aa, n=138390682, best 0.246 s)
+call: 0.930 (checksum 000000009f2b70f0, n=268944446, best 0.250 s)
+atomic: 6.821 (checksum 00072df9648af114, n=36657751, best 0.250 s)
+RESULT bench done

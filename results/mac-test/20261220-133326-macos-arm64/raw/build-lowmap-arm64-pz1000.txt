@@ -1,0 +1,1 @@
+ld: warning: -pagezero_size not aligned, rounded up to: 0x4000, use -segalign to change the alignment

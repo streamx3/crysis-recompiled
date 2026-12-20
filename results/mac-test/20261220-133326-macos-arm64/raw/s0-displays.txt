@@ -1,0 +1,3 @@
+Chipset Model: Apple M1 Pro
+Metal Support: Metal 4
+Resolution: 5120 x 2880 (5K/UHD+ - Ultra High Definition Plus)

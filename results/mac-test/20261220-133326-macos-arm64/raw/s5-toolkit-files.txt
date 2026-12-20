@@ -1,0 +1,266 @@
+arm64 runtime/cpu/fpu.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/advapi32.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/capture.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/com.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/dialog.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/dinput.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/drawhash.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/dsound.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/eh.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/files.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/gdi32.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/kernel32.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/kernel32x.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/keys.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/main.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/mem.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/ole32.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/options.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/pacing.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/pad.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/port_defaults.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/prof.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/ucontext.h:51:2: error: The deprecated ucontext routines require _XOPEN_SOURCE to be defined
+         51 | #error The deprecated ucontext routines require _XOPEN_SOURCE to be defined
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+arm64 runtime/win32/res.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/shlwapi.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/storage.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/sync.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/tls.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/user32.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/user32x.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/win.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/winmisc.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/winmm.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/winmore.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/win32/xinput.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/rewrite/audit.c FAILED rc=1 errors=1
+      ./build/mac-test/antistatic/runtime/rewrite/audit.c:107:10: fatal error: 'sys/prctl.h' file not found
+      1 error generated.
+arm64 runtime/rewrite/coverage.c ok
+arm64 runtime/rewrite/fncheck.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/rewrite/rewrite.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+arm64 runtime/music/mss32.c FAILED rc=1 errors=20
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/immintrin.h:14:2: error: "This header is only meant to be used on x86 and x64 architecture"
+         14 | #error "This header is only meant to be used on x86 and x64 architecture"
+      /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/include/hresetintrin.h:42:27: error: invalid input constraint 'a' in asm
+x86_64 runtime/cpu/fpu.c ok
+x86_64 runtime/win32/advapi32.c FAILED rc=1 errors=19
+      ./build/mac-test/antistatic/runtime/win32/advapi32.c:230:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/advapi32.c:231:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/advapi32.c:245:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/win32/capture.c ok
+x86_64 runtime/win32/com.c ok
+x86_64 runtime/win32/dialog.c ok
+x86_64 runtime/win32/dinput.c FAILED rc=1 errors=3
+      ./build/mac-test/antistatic/runtime/win32/dinput.c:2668:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/dinput.c:2695:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/dinput.c:2754:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/win32/drawhash.c ok
+x86_64 runtime/win32/dsound.c FAILED rc=1 errors=12
+      ./build/mac-test/antistatic/runtime/win32/dsound.c:1986:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/dsound.c:2006:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/dsound.c:2023:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/win32/eh.c FAILED rc=1 errors=14
+      ./build/mac-test/antistatic/runtime/win32/eh.c:155:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/eh.c:262:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/eh.c:352:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/win32/files.c FAILED rc=1 errors=20
+      ./build/mac-test/antistatic/runtime/win32/files.c:380:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/files.c:381:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/files.c:386:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/win32/gdi32.c FAILED rc=1 errors=20
+      ./build/mac-test/antistatic/runtime/win32/gdi32.c:115:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/gdi32.c:117:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/gdi32.c:134:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/win32/kernel32.c FAILED rc=1 errors=20
+      ./build/mac-test/antistatic/runtime/win32/kernel32.c:27:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+         27 | API(KERNEL32, GetLastError, 0) { return get_last_error(); }
+      ./build/mac-test/antistatic/runtime/win32/kernel32.c:29:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/win32/kernel32x.c FAILED rc=1 errors=20
+      ./build/mac-test/antistatic/runtime/win32/kernel32x.c:58:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/kernel32x.c:59:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/kernel32x.c:61:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/win32/keys.c ok
+x86_64 runtime/win32/main.c FAILED rc=1 errors=1
+      ./build/mac-test/antistatic/runtime/win32/main.c:641:48: error: use of undeclared identifier 'MAP_FIXED_NOREPLACE'
+      1 error generated.
+x86_64 runtime/win32/mem.c FAILED rc=1 errors=1
+      ./build/mac-test/antistatic/runtime/win32/mem.c:26:66: error: use of undeclared identifier 'MAP_FIXED_NOREPLACE'
+      1 error generated.
+x86_64 runtime/win32/ole32.c FAILED rc=1 errors=20
+      ./build/mac-test/antistatic/runtime/win32/ole32.c:21:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/ole32.c:22:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/ole32.c:24:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/win32/options.c ok
+x86_64 runtime/win32/pacing.c FAILED rc=1 errors=2
+      ./build/mac-test/antistatic/runtime/win32/pacing.c:49:12: error: call to undeclared function 'clock_nanosleep'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+      ./build/mac-test/antistatic/runtime/win32/pacing.c:49:45: error: use of undeclared identifier 'TIMER_ABSTIME'
+      2 errors generated.
+x86_64 runtime/win32/pad.c ok
+x86_64 runtime/win32/port_defaults.c ok
+x86_64 runtime/win32/prof.c FAILED rc=1 errors=4
+      /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/ucontext.h:51:2: error: The deprecated ucontext routines require _XOPEN_SOURCE to be defined
+         51 | #error The deprecated ucontext routines require _XOPEN_SOURCE to be defined
+      ./build/mac-test/antistatic/runtime/win32/prof.c:30:48: error: member reference type 'struct __darwin_mcontext64 *' is a pointer; did you mean to use '->'?
+x86_64 runtime/win32/res.c FAILED rc=1 errors=12
+      ./build/mac-test/antistatic/runtime/win32/res.c:88:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/res.c:89:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/res.c:96:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/win32/shlwapi.c FAILED rc=1 errors=10
+      ./build/mac-test/antistatic/runtime/win32/shlwapi.c:15:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/shlwapi.c:17:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/shlwapi.c:28:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/win32/storage.c FAILED rc=1 errors=2
+      ./build/mac-test/antistatic/runtime/win32/storage.c:959:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/storage.c:1000:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      2 errors generated.
+x86_64 runtime/win32/sync.c FAILED rc=1 errors=20
+      ./build/mac-test/antistatic/runtime/win32/sync.c:215:25: error: use of undeclared identifier 'SYS_tgkill'
+      ./build/mac-test/antistatic/runtime/win32/sync.c:394:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/sync.c:404:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/win32/tls.c ok
+x86_64 runtime/win32/user32.c FAILED rc=1 errors=20
+      ./build/mac-test/antistatic/runtime/win32/user32.c:110:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/user32.c:117:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/user32.c:125:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/win32/user32x.c FAILED rc=1 errors=20
+      ./build/mac-test/antistatic/runtime/win32/user32x.c:13:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/user32x.c:14:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/user32x.c:15:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/win32/win.c ok
+x86_64 runtime/win32/winmisc.c FAILED rc=1 errors=20
+      ./build/mac-test/antistatic/runtime/win32/winmisc.c:14:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/winmisc.c:38:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/winmisc.c:47:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/win32/winmm.c FAILED rc=1 errors=20
+      ./build/mac-test/antistatic/runtime/win32/winmm.c:16:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/winmm.c:17:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/winmm.c:18:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/win32/winmore.c FAILED rc=1 errors=20
+      ./build/mac-test/antistatic/runtime/win32/winmore.c:33:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/winmore.c:36:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/winmore.c:57:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/win32/xinput.c FAILED rc=1 errors=3
+      ./build/mac-test/antistatic/runtime/win32/xinput.c:48:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/xinput.c:68:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+      ./build/mac-test/antistatic/runtime/win32/xinput.c:84:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+x86_64 runtime/rewrite/audit.c FAILED rc=1 errors=1
+      ./build/mac-test/antistatic/runtime/rewrite/audit.c:107:10: fatal error: 'sys/prctl.h' file not found
+      1 error generated.
+x86_64 runtime/rewrite/coverage.c ok
+x86_64 runtime/rewrite/fncheck.c FAILED rc=1 errors=3
+      ./build/mac-test/antistatic/runtime/rewrite/fncheck.c:695:21: error: call to undeclared function 'gettid'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+      ./build/mac-test/antistatic/runtime/rewrite/fncheck.c:776:12: error: call to undeclared function 'process_vm_readv'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+      ./build/mac-test/antistatic/runtime/rewrite/fncheck.c:1183:21: error: call to undeclared function 'gettid'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+x86_64 runtime/rewrite/rewrite.c ok
+x86_64 runtime/music/mss32.c FAILED rc=1 errors=20
+      ./build/mac-test/antistatic/runtime/music/mss32.c:481:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+        481 | AIL(startup, 0) { LOGS("AIL_startup"); set_error(""); return 1; }
+      ./build/mac-test/antistatic/runtime/music/mss32.c:483:1: error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma

@@ -1,0 +1,8 @@
+sizeof(long double): 16
+int: 2.387 (checksum c4fb9f8fd442950b, n=104714673, best 0.250 s)
+double: 2.171 (checksum 3fb9999999a13ab9, n=115207373, best 0.250 s)
+longdouble: 80.637 (checksum 3fbe77e639d18e77, n=3097297, best 0.250 s)
+sqrt: 0.930 (checksum 42855afd944f84d5, n=268620793, best 0.250 s)
+mem32: 2.196 (checksum fde05e37c56eb214, n=108243851, best 0.238 s)
+call: 2.171 (checksum 000000009f2b70f0, n=112023229, best 0.243 s)
+atomic: 6.824 (checksum 00072be955374e20, n=36637122, best 0.250 s)

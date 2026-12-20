@@ -1,0 +1,13 @@
+ 299 error: argument to 'section' attribute is not valid for this target: mach-o section specifier requires a segment and section separated by a comma
+  12 fatal error: too many errors emitted, stopping now [-ferror-limit=]
+   3 error: use of undeclared identifier 'MAP_FIXED_NOREPLACE'
+   2 error: use of undeclared identifier 'TIMER_ABSTIME'
+   2 error: call to undeclared function 'gettid'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+   2 error: call to undeclared function 'clock_nanosleep'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+   1 fatal error: 'sys/prctl.h' file not found
+   1 error: use of undeclared identifier 'SYS_tgkill'
+   1 error: use of undeclared identifier 'REG_RIP'
+   1 error: no member named 'gregs' in 'struct __darwin_mcontext64'
+   1 error: member reference type 'struct __darwin_mcontext64 *' is a pointer; did you mean to use '->'?
+   1 error: call to undeclared function 'process_vm_readv'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+   1 error: The deprecated ucontext routines require _XOPEN_SOURCE to be defined

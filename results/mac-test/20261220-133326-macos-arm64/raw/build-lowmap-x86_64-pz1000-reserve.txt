@@ -1,0 +1,2 @@
+ld: warning: Linking with PIE, -image_base will be ignored
+ld: warning: reducing alignment of section MACTEST_LOW,MACTEST_LOW from 0x4000 to 0x1000 because it exceeds segment maximum alignment

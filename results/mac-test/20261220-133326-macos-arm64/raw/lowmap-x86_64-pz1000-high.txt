@@ -1,0 +1,24 @@
+page: 4096
+sizeof(void*): 8
+code_near: 0x2489560 (main), stack_near: 0x208c34f40, heap_near: 0x600000bb8100
+addr 0x00010000: MISS hint=elsewhere 0x250c000 fixed=vm_allocate kr=1
+addr 0x00400000: MISS hint=elsewhere 0x250c000 fixed=vm_allocate kr=1
+addr 0x10000000: HIT hint=landed
+addr 0x20000000: HIT hint=landed
+addr 0x30000000: HIT hint=landed
+addr 0x39000000: HIT hint=landed
+addr 0x60000000: HIT hint=landed
+addr 0x70000000: HIT hint=landed
+addr 0x7ffe0000: HIT hint=landed
+addr 0x80000000: HIT hint=landed
+addr 0xc0000000: HIT hint=landed
+addr 0xffff0000: HIT hint=landed
+mappable: 0x03000000-0xffffffff
+sweep: 253/255 of the 16 MiB steps 0x01000000..0xFF000000 mappable
+sweep first miss: 0x01000000 hint=elsewhere 0x250c000 fixed=vm_allocate kr=1
+reserve 0x00010000..0x7fff0000 PROT_NONE: fail:kr=1
+reserve_game 0x00400000..0x7fff0000 PROT_NONE: fail:kr=1
+prot4k: testing at 0x10000000
+prot4k: mprotect(base+0x1000, 0x1000, READ) = 0 errno=0 (ok)
+prot4k: write faults: base+0x0000=0 base+0x1000=1 base+0x2000=0 (want 0 1 0)
+RESULT lowmap page=4096 hits=10/12 sweep=253/255 reserve2g=fail:kr=1 prot4k=ok
