@@ -1,0 +1,11 @@
+sizeof(long double): 16
+int: 1.441 (checksum 09206e64378723c7, n=172186573, best 0.248 s)
+double: 1.402 (checksum 3fb9999999a13ab9, n=176087577, best 0.247 s)
+longdouble: 1.635 (checksum 3fb9999999999a8e, n=152445285, best 0.249 s)
+sqrt: 1.404 (checksum 427704812805484a, n=177891020, best 0.250 s)
+mem32: 1.265 (checksum 13391daa6a5cb5e5, n=195377423, best 0.247 s)
+call: 0.957 (checksum 000000009f2b70f0, n=261112684, best 0.250 s)
+atomic: 4.206 (checksum 001314809351d69c, n=59370330, best 0.250 s)
+sse: 1.403 (checksum 000000003dccf3cf, n=178473354, best 0.250 s)
+x87trans: 45.246 (checksum 415d22f104e192f4, n=5339670, best 0.242 s)
+RESULT bench done

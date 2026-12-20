@@ -1,0 +1,12 @@
+# bench.c on Linux x86-64, ns per iteration (best of 3)
+# made by scripts/mac/mac-test.sh on Linux x86-64 (Intel(R) Core(TM) Ultra 5 125U, cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0); lines are "name: value"
+sizeof(long double): 16
+int: 1.481 (checksum f96663c823dfa991, n=169362226, best 0.251 s)
+double: 1.404 (checksum 3fb9999999a13ab9, n=176420265, best 0.248 s)
+longdouble: 1.639 (checksum 3fb9999999999a8e, n=152911461, best 0.251 s)
+sqrt: 1.409 (checksum 42771f1e3e506650, n=178426250, best 0.251 s)
+mem32: 1.237 (checksum 129cdf86fea2ca48, n=197276940, best 0.244 s)
+call: 0.939 (checksum 000000009f2b70f0, n=262575165, best 0.246 s)
+atomic: 4.206 (checksum 00131bb72aa2da0c, n=59414842, best 0.250 s)
+sse: 1.404 (checksum 000000003dccf3cf, n=178452222, best 0.250 s)
+x87trans: 46.317 (checksum 415c3b8e0c13d687, n=5224160, best 0.242 s)
