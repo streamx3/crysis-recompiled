@@ -1,0 +1,2 @@
+ld: custom segments overlap: __TEXT(0x1000-0x107000) LR_LOW(0x10000-0x80000000)
+clang: error: linker command failed with exit code 1 (use -v to see invocation)

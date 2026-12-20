@@ -1,0 +1,9 @@
+firstlaunch: 20261220-145643 plain-pie-20-all 50503-41 x=1210379338 ran=0.020210 low=-1
+aot: regions=4 mapped=38662144 largest_file=37114888
+launch 1: 1.529 s rc=0
+firstlaunch: 20261220-145643 plain-pie-20-all 50503-41 x=1210379338 ran=0.014482 low=-1
+aot: regions=4 mapped=38662144 largest_file=37114888
+launch 2: 0.026 s rc=0
+firstlaunch: 20261220-145643 plain-pie-20-all 50503-41 x=1210379338 ran=0.014453 low=-1
+aot: regions=4 mapped=38662144 largest_file=37114888
+launch 3: 0.026 s rc=0

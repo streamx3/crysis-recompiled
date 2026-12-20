@@ -1,0 +1,9 @@
+firstlaunch: 20261220-145643 recipe-80-one 50503-20904 x=1811407189 ran=0.000009 low=1
+aot: regions=4 mapped=150908928 largest_file=149361592
+launch 1: 5.111 s rc=0
+firstlaunch: 20261220-145643 recipe-80-one 50503-20904 x=1811407189 ran=0.000010 low=1
+aot: regions=4 mapped=150908928 largest_file=149361592
+launch 2: 0.020 s rc=0
+firstlaunch: 20261220-145643 recipe-80-one 50503-20904 x=1811407189 ran=0.000009 low=1
+aot: regions=4 mapped=150908928 largest_file=149361592
+launch 3: 0.020 s rc=0

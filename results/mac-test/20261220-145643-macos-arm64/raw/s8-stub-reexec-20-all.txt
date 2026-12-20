@@ -1,0 +1,9 @@
+firstlaunch: 20261220-145643 stub-reexec-20-all 50503-1809 x=1210379338 ran=0.020182 low=1
+aot: regions=6 mapped=38674432 largest_file=37115104
+launch 1: 1.702 s rc=0
+firstlaunch: 20261220-145643 stub-reexec-20-all 50503-1809 x=1210379338 ran=0.014489 low=1
+aot: regions=6 mapped=38674432 largest_file=37115104
+launch 2: 0.035 s rc=0
+firstlaunch: 20261220-145643 stub-reexec-20-all 50503-1809 x=1210379338 ran=0.014476 low=1
+aot: regions=6 mapped=38674432 largest_file=37115104
+launch 3: 0.035 s rc=0

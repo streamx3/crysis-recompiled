@@ -1,0 +1,9 @@
+firstlaunch: 20261220-145643 nopie-seg-20-all 50503-18932 x=1210379338 ran=0.917000 low=1
+aot: regions=2 mapped=1544192 largest_file=1540283
+launch 1: 1.572 s rc=0
+firstlaunch: 20261220-145643 nopie-seg-20-all 50503-18932 x=1210379338 ran=0.924302 low=1
+aot: regions=2 mapped=1544192 largest_file=1540283
+launch 2: 0.950 s rc=0
+firstlaunch: 20261220-145643 nopie-seg-20-all 50503-18932 x=1210379338 ran=0.920975 low=1
+aot: regions=2 mapped=1544192 largest_file=1540283
+launch 3: 0.947 s rc=0

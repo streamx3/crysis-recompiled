@@ -1,0 +1,1 @@
+ld: warning: -no_pie is deprecated when targeting new OS versions

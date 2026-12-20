@@ -1,0 +1,34 @@
+mac-test 2: macos arm64, results in results/mac-test/20261220-145643-macos-arm64/
+== S0 system
+== S1 low memory (lowmap.c)
+scripts/mac/mac-test.sh: line 136: 50886 Killed: 9               "$@" > "$out" 2>&1 < /dev/null
+scripts/mac/mac-test.sh: line 136: 50952 Killed: 9               "$@" > "$out" 2>&1 < /dev/null
+scripts/mac/mac-test.sh: line 136: 51018 Killed: 9               "$@" > "$out" 2>&1 < /dev/null
+scripts/mac/mac-test.sh: line 136: 51084 Killed: 9               "$@" > "$out" 2>&1 < /dev/null
+scripts/mac/mac-test.sh: line 136: 51150 Killed: 9               "$@" > "$out" 2>&1 < /dev/null
+== S7 low range recipe (lowres.c)
+== S2 floating point (fp.c)
+== S3 SSE (sse.c, avx2.c)
+== S4 speed (bench.c)
+== S8 first launch (gencode.awk, firstlaunch.c, launch.c)
+== S5 toolkit portability (syntax only)
+S5: fetching the AntiStatic Recomp Toolkit (source only, nothing from it is run) at commit d25ba47b3aed5440857643c29218168aae4fb567
+    from https://github.com/AntAir267/AntiStatic-Recomp-Toolkit into build/mac-test/antistatic
+== S6 finish: summary and privacy scrub
+
+==== mac-test finished in 146 s (macos arm64)
+Low 32-bit memory, native arm64:      no, with a reserved segment: no  (4 KiB protection: skipped)
+Low 32-bit memory, x86_64 on Rosetta: partial, with a reserved segment: partial  (4 KiB protection: ok)
+x87/long double vs x86-64 reference: 3 of 212 lines differ (basic 0, precision 0, rounding 0, flags 0, transcendental 3)
+SSE vs reference: 0 differ (MXCSR 0, approximations 3); AVX2: not-run (cpuid reports no AVX2)
+Low range recipe (non-PIE stub with the segment + program as dylib): pass (pass=20/20 distinct_results=1); PIE stub that runs itself again without ASLR: pass (pass=20/20 distinct_results=1)
+Speed, x86_64 under Rosetta / native arm64: int 1.23, mem32 1.25, long double 64.81, call 1.69, sse/neon 0.98
+x87 / SSE2 double, same work: fld+fstp f64 227.88, fadd 21.78, fmul 17.46, fxch 11.36, fcomi 32.15
+First launch, recipe, 80 MB of code: 5.219 s, then 0.082 s; 200 MB: 12.413 s, then 0.195 s
+Toolkit runtime syntax check, arm64: ok=1 failed=38 skipped=0
+Toolkit runtime syntax check, x86_64: ok=13 failed=26 skipped=0
+Toolkit runtime, x86_64 with the section macro in Mach-O form, no error limit: ok=30 failed=9 errors=16
+
+Results: results/mac-test/20261220-145643-macos-arm64/ (summary.md and raw/)
+To send them back, from the repository folder:
+    git add results/mac-test ; git commit -m "Mac test results" ; git push

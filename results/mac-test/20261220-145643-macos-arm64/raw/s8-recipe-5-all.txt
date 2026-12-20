@@ -1,0 +1,9 @@
+firstlaunch: 20261220-145643 recipe-5-all 50503-8541 x=3108318721 ran=0.004977 low=1
+aot: regions=4 mapped=10768384 largest_file=9221304
+launch 1: 0.804 s rc=0
+firstlaunch: 20261220-145643 recipe-5-all 50503-8541 x=3108318721 ran=0.003066 low=1
+aot: regions=4 mapped=10768384 largest_file=9221304
+launch 2: 0.014 s rc=0
+firstlaunch: 20261220-145643 recipe-5-all 50503-8541 x=3108318721 ran=0.003067 low=1
+aot: regions=4 mapped=10768384 largest_file=9221304
+launch 3: 0.014 s rc=0

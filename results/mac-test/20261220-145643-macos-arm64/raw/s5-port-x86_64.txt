@@ -1,0 +1,54 @@
+runtime/cpu/fpu.c ok
+runtime/win32/advapi32.c ok
+runtime/win32/capture.c ok
+runtime/win32/com.c ok
+runtime/win32/dialog.c ok
+runtime/win32/dinput.c ok
+runtime/win32/drawhash.c ok
+runtime/win32/dsound.c ok
+runtime/win32/eh.c ok
+runtime/win32/files.c ok
+runtime/win32/gdi32.c ok
+runtime/win32/kernel32.c FAILED errors=1
+         1 error: use of undeclared identifier 'MAP_FIXED_NOREPLACE'
+runtime/win32/kernel32x.c ok
+runtime/win32/keys.c ok
+runtime/win32/main.c FAILED errors=1
+         1 error: use of undeclared identifier 'MAP_FIXED_NOREPLACE'
+runtime/win32/mem.c FAILED errors=1
+         1 error: use of undeclared identifier 'MAP_FIXED_NOREPLACE'
+runtime/win32/ole32.c ok
+runtime/win32/options.c ok
+runtime/win32/pacing.c FAILED errors=2
+         1 error: use of undeclared identifier 'TIMER_ABSTIME'
+         1 error: call to undeclared function 'clock_nanosleep'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+runtime/win32/pad.c ok
+runtime/win32/port_defaults.c ok
+runtime/win32/prof.c FAILED errors=4
+         1 error: use of undeclared identifier 'REG_RIP'
+         1 error: no member named 'gregs' in 'struct __darwin_mcontext64'
+         1 error: member reference type 'struct __darwin_mcontext64 *' is a pointer; did you mean to use '->'?
+         1 error: The deprecated ucontext routines require _XOPEN_SOURCE to be defined
+runtime/win32/res.c ok
+runtime/win32/shlwapi.c ok
+runtime/win32/storage.c ok
+runtime/win32/sync.c FAILED errors=1
+         1 error: use of undeclared identifier 'SYS_tgkill'
+runtime/win32/tls.c ok
+runtime/win32/user32.c ok
+runtime/win32/user32x.c ok
+runtime/win32/win.c ok
+runtime/win32/winmisc.c ok
+runtime/win32/winmm.c FAILED errors=2
+         1 error: use of undeclared identifier 'TIMER_ABSTIME'
+         1 error: call to undeclared function 'clock_nanosleep'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+runtime/win32/winmore.c ok
+runtime/win32/xinput.c ok
+runtime/rewrite/audit.c FAILED errors=1
+         1 fatal error: 'sys/prctl.h' file not found
+runtime/rewrite/coverage.c ok
+runtime/rewrite/fncheck.c FAILED errors=3
+         2 error: call to undeclared function 'gettid'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+         1 error: call to undeclared function 'process_vm_readv'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+runtime/rewrite/rewrite.c ok
+runtime/music/mss32.c ok

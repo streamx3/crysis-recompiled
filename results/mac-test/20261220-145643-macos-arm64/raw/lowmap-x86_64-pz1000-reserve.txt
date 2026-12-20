@@ -1,0 +1,24 @@
+page: 4096
+sizeof(void*): 8
+code_near: 0x1f55f0 (main), stack_near: 0x28489a7b0, heap_near: 0x7fc376704e80
+static: zero-fill segment MACTEST_LOW expected at 0x00010000..0x7fffffff
+addr 0x00010000: MISS static-segment (write faulted: the segment is not there)
+addr 0x00400000: HIT static-segment
+addr 0x10000000: HIT static-segment
+addr 0x20000000: HIT static-segment
+addr 0x30000000: HIT static-segment
+addr 0x39000000: HIT static-segment
+addr 0x60000000: HIT static-segment
+addr 0x70000000: HIT static-segment
+addr 0x7ffe0000: HIT static-segment
+addr 0x80000000: MISS hint=elsewhere 0x80263000 fixed=vm_allocate kr=3
+addr 0xc0000000: HIT hint=landed
+addr 0xffff0000: HIT hint=landed
+sweep: 127/127 of the 16 MiB steps 0x01000000..0x7F000000 writable inside the static segment
+static_remap 0x30000000: munmap=0 errno=0, write faults after release=1 (want 1), map again=1 (hint=landed), writable=1: ok
+static_protect 0x39000000: PROT_NONE=0, write faults=1 (want 1), back to RW=0, writable=1
+prot4k: testing in place at 0x20000000
+prot4k: mprotect(base+0x1000, 0x1000, READ) = 0 errno=0 (ok)
+prot4k: write faults: base+0x0000=0 base+0x1000=1 base+0x2000=0 (want 0 1 0)
+reserve_game 0x00400000..0x7fff0000 static segment: fail
+RESULT lowmap page=4096 hits=10/12 sweep=127/127 reserve2g=fail:static prot4k=ok

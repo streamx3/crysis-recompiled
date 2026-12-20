@@ -1,0 +1,6 @@
+ 591 error: invalid conversion between vector type '__v2di' (vector of 2 'long long' values) and integer type 'int' of different size
+  74 error: "This header is only meant to be used on x86 and x64 architecture"
+  37 fatal error: too many errors emitted, stopping now [-ferror-limit=]
+  37 error: invalid input constraint 'a' in asm
+   1 fatal error: 'sys/prctl.h' file not found
+   1 error: The deprecated ucontext routines require _XOPEN_SOURCE to be defined
