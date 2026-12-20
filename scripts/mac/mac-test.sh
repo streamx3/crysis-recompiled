@@ -1030,7 +1030,9 @@ step_S8() {
     for name in $rows; do rm -f "$FL/p-$name/prog" "$FL/p-$name/stub" "$FL/p-$name/lowres-prog.dylib"; done
     note "First launch of x86-64 programs of 5-200 MB of code in the style of translated code (gencode.awk: 8 distinct units of about 1 MB compiled at -O1, then copied at assembly level with renamed symbols and one changed constant per copy). Times from launch.c (spawn to exit, wall clock); time in the code is measured inside the program."
     note "The recipe rows are the stub that owns the low range plus the program as a dylib. 'all' runs every function once, 'one' a single function. A short time in the code on launch 2 means Rosetta used its cached translation; a time that stays the same means it translates at run time on every launch."
-    [ "$OS" = macos ] && note "Rosetta keeps its translations in a system cache (/var/db/oah, not readable without admin rights); this step adds about twice the code size there for every program it starts the first time."
+    if [ "$OS" = macos ]; then
+        note "Rosetta keeps its translations in a system cache (/var/db/oah, not readable without admin rights); this step adds about twice the code size there for every program it starts the first time."
+    fi
 }
 
 # ---------------------------------------------------------------- S5 toolkit portability

@@ -26,7 +26,7 @@
    giving memory back zero-fill it) and runs bench.c's mem32 loop on a malloc block and on 0x30000000 by
    absolute 32-bit address, in this thread and in a new one (in the stub build: code in the dylib).
    Libraries: lowres-libA/B/C and lowres-big (.dylib or .so) in the directory of argv[0] or $LOWRES_LIBDIR.
-   Last line: RESULT lowres mode=... entry=owned|free|taken ... verdict=pass|fail */
+   Last line: RESULT lowres mode=... entry=owned|free|unmappable|taken ... verdict=pass|fail */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
@@ -459,6 +459,8 @@ static int measure(const char *P, const char *libname, int big, int *foreign, in
     int nlow = 0;
     char err[300], what[48];
     void *m64 = malloc(64);
+    if (m64) /* gcc 13 warns that land() may read uninitialised bytes otherwise */
+        memset(m64, 0, 64);
     land(P, "malloc64", m64, 64, &nlow);
     void *m1g = malloc(1ull << 30);
     land(P, "malloc1g", m1g, 1ull << 30, &nlow);
@@ -882,7 +884,9 @@ int lr_main(int argc, char **argv) {
            "(reserved at once: 0x%llx bytes, %d failed)\n",
            entry_n, LO, HI, entry_foreign, (unsigned long long)covered,
            (unsigned long long)(HI - LO - covered - foreign_bytes), gaps, (unsigned long long)gap_bytes, gap_fail);
-    const char *entry_state = entry_foreign ? "taken" : (gaps ? "free" : "owned");
+    /* taken: something else is in the range; unmappable: a free part could not be reserved (for example
+       under a 4 GB __PAGEZERO); free: nothing there, reserved at once; owned: the segment covers it */
+    const char *entry_state = entry_foreign ? "taken" : gap_fail ? "unmappable" : gaps ? "free" : "owned";
 
     /* (3) the needed addresses and the sweep, in place */
     static const uint64_t need[10] = {0x00010000, 0x00400000, 0x10000000, 0x20000000, 0x30000000,
