@@ -58,7 +58,9 @@ same build.
 Details and all numbers: [docs/experiments/2026-12-baseline-and-lift.md](docs/experiments/2026-12-baseline-and-lift.md).
 Runtime bake-off (AntiStatic against pcrecomp on ijl15.dll and a lifted Wine msvcr80.dll):
 [docs/experiments/2026-12-runtime-bakeoff.md](docs/experiments/2026-12-runtime-bakeoff.md). Play-test notes under
-Proton: [docs/experiments/2026-12-proton-notes.md](docs/experiments/2026-12-proton-notes.md).
+Proton: [docs/experiments/2026-12-proton-notes.md](docs/experiments/2026-12-proton-notes.md). Host test on an
+Apple Silicon Mac (memory layout, x87 and SSE under Rosetta 2, speed):
+[docs/experiments/2026-12-mac-test.md](docs/experiments/2026-12-mac-test.md).
 
 ## Repository layout
 
@@ -75,6 +77,8 @@ Proton: [docs/experiments/2026-12-proton-notes.md](docs/experiments/2026-12-prot
     scripts/compare/        function-discovery comparison of two lifters
     scripts/analysis/       API-coverage matchers and module/CRT header facts
     experiments/runtime-bakeoff/  host-side harnesses, shims and toolkit diffs of the runtime bake-off
+    scripts/mac/            one-command host test for an Apple Silicon Mac (also runs on Linux)
+    results/mac-test/       results of that test, one folder per run
 
 ## Reproducing the Proton baseline
 
