@@ -1,0 +1,393 @@
+mode: program
+page: 4096, sizeof(void*): 8
+segment LR_LOW: none
+entry: 0 regions in 0x10000-0x80000000, 0 foreign, own 0x0 bytes, free 0x7fff0000 bytes in 1 gaps (reserved at once: 0x7fff0000 bytes, 0 failed)
+addr 0x00010000: HIT ok, was inaccessible
+addr 0x00400000: HIT ok, was inaccessible
+addr 0x10000000: HIT ok, was inaccessible
+addr 0x20000000: HIT ok, was inaccessible
+addr 0x30000000: HIT ok, was inaccessible
+addr 0x39000000: HIT ok, was inaccessible
+addr 0x60000000: HIT ok, was inaccessible
+addr 0x70000000: HIT ok, was inaccessible
+addr 0x7ffe0000: HIT ok, was inaccessible
+addr 0x7fff0000: HIT ok, was inaccessible
+sweep: 127/127 of the 16 MiB steps 0x01000000..0x7F000000 usable in place
+prot4k: at 0x20000000 mprotect(+0x1000, 4 KiB, READ)=0, writable +0x0000=1 +0x1000=0 +0x2000=1 (want 1 0 1)
+memlayer: 1000 pieces of 64 KiB, microseconds per piece: mprotect none->rw (never touched) 0.83, first touch of its 16 pages 29.40, MAP_FIXED back to none 10.90, MAP_FIXED rw 2.55, touch again 24.16, madvise DONTNEED 6.38 (failures 0)
+zerofill.mprotect_none_then_rw: KEPT (65536 of 65536 bytes not zero, rc=0)
+zerofill.madvise_dontneed: zero (0 of 65536 bytes not zero, rc=0)
+zerofill.madvise_free: KEPT (65536 of 65536 bytes not zero, rc=0)
+zerofill.mmap_fixed_new: zero (0 of 65536 bytes not zero, rc=0)
+mem32.heap: 3.149 ns per iteration (malloc block, base + offset; checksum 035bf1d3e9fb6e9a)
+mem32.abs_0x30000000: 2.866 ns per iteration (absolute 32-bit addresses; checksum 13eb5bf5f9ca4da5)
+mem32.abs_0x30000000_thread: 2.351 ns per iteration (the same in a thread created here; checksum 5d6cbb87ecaebb6a)
+land.start.image: 0x60e6291f2000 high
+land.start.image_code: 0x60e6291f5b2a high
+land.start.loader: 0x7fabe9344000 high
+land.start.libc: 0x7fabe9000000 high
+land.start.main_stack: 0x7ffd5cd4de60 high
+land.start.main_tls: 0x7fabe931d73c +0x4 high
+land.A.malloc64: 0x60e668fbf3e0 +0x40 high
+land.A.malloc1g: 0x7faba46dd010 +0x40000000 high
+land.A.mmap64k: 0x7fabe9332000 +0x10000 high
+land.A.mmap1g: 0x7fab64600000 +0x40000000 high
+land.A.mmap64k_hint_0x20000000: 0x7fabe9322000 +0x10000 high
+land.A.thread1_stack: 0x7fabe46df000 +0x800000 high
+land.A.thread1_tls: 0x7fabe4ede6bc +0x4 high
+land.A.thread2_stack: 0x7fabe86e0000 +0x800000 high
+land.A.thread2_tls: 0x7fabe8edf6bc +0x4 high
+land.A.thread3_stack: 0x7fabe7edf000 +0x800000 high
+land.A.thread3_tls: 0x7fabe86de6bc +0x4 high
+land.A.lib_code: 0x7fabe9319119 high
+lib lowres-libA: lr_lib_fn(3)=11
+land.A.lib_tls: 0x60e668fbfd00 +0x4 high
+land.A.lib512m_array: 0x7fab37e04040 +0x20000000 high
+land.A.lib512m_code: 0x7fab37e010f9 high
+module  0 at 0x00400000 +0x800000: munmap=0 mapped=hint ok
+module 19 at 0x7ffe0000 +0x10000: munmap=0 mapped=hint ok
+modules: 20/20 released, mapped again at the same address and protected (hint 20, fixed 0)
+replace: 3/3 pieces mapped read-write with MAP_FIXED over the reservation and back to inaccessible
+land.B.malloc64: 0x60e668fbf3e0 +0x40 high
+land.B.malloc1g: 0x7faba46dd010 +0x40000000 high
+land.B.mmap64k: 0x7fabe9332000 +0x10000 high
+land.B.mmap1g: 0x7fab64600000 +0x40000000 high
+land.B.mmap64k_hint_0x20000000: 0x7fabe9322000 +0x10000 high
+land.B.thread1_stack: 0x7fabe7edf000 +0x800000 high
+land.B.thread1_tls: 0x7fabe86de6bc +0x4 high
+land.B.thread2_stack: 0x7fabe86e0000 +0x800000 high
+land.B.thread2_tls: 0x7fabe8edf6bc +0x4 high
+land.B.thread3_stack: 0x7fabe46df000 +0x800000 high
+land.B.thread3_tls: 0x7fabe4ede6bc +0x4 high
+land.B.lib_code: 0x7fabe9314119 high
+lib lowres-libB: lr_lib_fn(3)=13
+land.B.lib_tls: 0x60e668fc0c40 +0x4 high
+holes: 3 of 3 opened (0x00010000 +0x3F0000, 0x01000000 +16 MiB, 0x40000000 +256 MiB)
+land.C.malloc64: 0x60e668fbf3e0 +0x40 high
+land.C.malloc1g: 0x7faba46dd010 +0x40000000 high
+land.C.mmap64k: 0x7fabe9332000 +0x10000 high
+land.C.mmap1g: 0x7fab64600000 +0x40000000 high
+land.C.mmap64k_hint_0x20000000: 0x7fabe9322000 +0x10000 high
+land.C.thread1_stack: 0x7fabe46df000 +0x800000 high
+land.C.thread1_tls: 0x7fabe4ede6bc +0x4 high
+land.C.thread2_stack: 0x7fabe86e0000 +0x800000 high
+land.C.thread2_tls: 0x7fabe8edf6bc +0x4 high
+land.C.thread3_stack: 0x7fabe7edf000 +0x800000 high
+land.C.thread3_tls: 0x7fabe86de6bc +0x4 high
+land.C.lib_code: 0x7fabe930f119 high
+lib lowres-libC: lr_lib_fn(3)=15
+land.C.lib_tls: 0x60e668fc2250 +0x4 high
+map: 312 regions in the whole address space
+map: 0x000010000-0x000400000 ---/rwx tag=0
+map: 0x000400000-0x000800000 r--/rwx tag=0
+map: 0x000800000-0x000c00000 rw-/rwx tag=0
+map: 0x000c00000-0x001000000 ---/rwx tag=0
+map: 0x001000000-0x002010000 ---/rwx tag=0
+map: 0x002010000-0x003000000 ---/rwx tag=0
+map: 0x003000000-0x003010000 ---/rwx tag=0
+map: 0x003010000-0x004000000 ---/rwx tag=0
+map: 0x004000000-0x004010000 ---/rwx tag=0
+map: 0x004010000-0x005000000 ---/rwx tag=0
+map: 0x005000000-0x005010000 ---/rwx tag=0
+map: 0x005010000-0x006000000 ---/rwx tag=0
+map: 0x006000000-0x006010000 ---/rwx tag=0
+map: 0x006010000-0x007000000 ---/rwx tag=0
+map: 0x007000000-0x007010000 ---/rwx tag=0
+map: 0x007010000-0x008000000 ---/rwx tag=0
+map: 0x008000000-0x008010000 ---/rwx tag=0
+map: 0x008010000-0x009000000 ---/rwx tag=0
+map: 0x009000000-0x009010000 ---/rwx tag=0
+map: 0x009010000-0x00a000000 ---/rwx tag=0
+map: 0x00a000000-0x00a010000 ---/rwx tag=0
+map: 0x00a010000-0x00b000000 ---/rwx tag=0
+map: 0x00b000000-0x00b010000 ---/rwx tag=0
+map: 0x00b010000-0x00c000000 ---/rwx tag=0
+map: 0x00c000000-0x00c010000 ---/rwx tag=0
+map: 0x00c010000-0x00d000000 ---/rwx tag=0
+map: 0x00d000000-0x00d010000 ---/rwx tag=0
+map: 0x00d010000-0x00e000000 ---/rwx tag=0
+map: 0x00e000000-0x00e010000 ---/rwx tag=0
+map: 0x00e010000-0x00f000000 ---/rwx tag=0
+map: 0x00f000000-0x00f010000 ---/rwx tag=0
+map: 0x00f010000-0x010000000 ---/rwx tag=0
+map: 0x010000000-0x010800000 r--/rwx tag=0
+map: 0x010800000-0x011000000 rw-/rwx tag=0
+map: 0x011000000-0x011010000 ---/rwx tag=0
+map: 0x011010000-0x012000000 ---/rwx tag=0
+map: 0x012000000-0x012010000 ---/rwx tag=0
+map: 0x012010000-0x013000000 ---/rwx tag=0
+map: 0x013000000-0x013010000 ---/rwx tag=0
+map: 0x013010000-0x014000000 ---/rwx tag=0
+map: 0x014000000-0x014010000 ---/rwx tag=0
+map: 0x014010000-0x015000000 ---/rwx tag=0
+map: 0x015000000-0x015010000 ---/rwx tag=0
+map: 0x015010000-0x016000000 ---/rwx tag=0
+map: 0x016000000-0x016010000 ---/rwx tag=0
+map: 0x016010000-0x017000000 ---/rwx tag=0
+map: 0x017000000-0x017010000 ---/rwx tag=0
+map: 0x017010000-0x018000000 ---/rwx tag=0
+map: 0x018000000-0x018010000 ---/rwx tag=0
+map: 0x018010000-0x019000000 ---/rwx tag=0
+map: 0x019000000-0x019010000 ---/rwx tag=0
+map: 0x019010000-0x01a000000 ---/rwx tag=0
+map: 0x01a000000-0x01a010000 ---/rwx tag=0
+map: 0x01a010000-0x01b000000 ---/rwx tag=0
+map: 0x01b000000-0x01b010000 ---/rwx tag=0
+map: 0x01b010000-0x01c000000 ---/rwx tag=0
+map: 0x01c000000-0x01c010000 ---/rwx tag=0
+map: 0x01c010000-0x01d000000 ---/rwx tag=0
+map: 0x01d000000-0x01d010000 ---/rwx tag=0
+map: 0x01d010000-0x01e000000 ---/rwx tag=0
+map: 0x01e000000-0x01e010000 ---/rwx tag=0
+map: 0x01e010000-0x01f000000 ---/rwx tag=0
+map: 0x01f000000-0x01f010000 ---/rwx tag=0
+map: 0x01f010000-0x020000000 ---/rwx tag=0
+map: 0x020000000-0x020010000 ---/rwx tag=0
+map: 0x020010000-0x021000000 ---/rwx tag=0
+map: 0x021000000-0x021010000 ---/rwx tag=0
+map: 0x021010000-0x022000000 ---/rwx tag=0
+map: 0x022000000-0x022010000 ---/rwx tag=0
+map: 0x022010000-0x023000000 ---/rwx tag=0
+map: 0x023000000-0x023010000 ---/rwx tag=0
+map: 0x023010000-0x024000000 ---/rwx tag=0
+map: 0x024000000-0x024010000 ---/rwx tag=0
+map: 0x024010000-0x025000000 ---/rwx tag=0
+map: 0x025000000-0x025010000 ---/rwx tag=0
+map: 0x025010000-0x026000000 ---/rwx tag=0
+map: 0x026000000-0x026010000 ---/rwx tag=0
+map: 0x026010000-0x027000000 ---/rwx tag=0
+map: 0x027000000-0x027010000 ---/rwx tag=0
+map: 0x027010000-0x028000000 ---/rwx tag=0
+map: 0x028000000-0x028010000 ---/rwx tag=0
+map: 0x028010000-0x029000000 ---/rwx tag=0
+map: 0x029000000-0x029010000 ---/rwx tag=0
+map: 0x029010000-0x02a000000 ---/rwx tag=0
+map: 0x02a000000-0x02a010000 ---/rwx tag=0
+map: 0x02a010000-0x02b000000 ---/rwx tag=0
+map: 0x02b000000-0x02b010000 ---/rwx tag=0
+map: 0x02b010000-0x02c000000 ---/rwx tag=0
+map: 0x02c000000-0x02c010000 ---/rwx tag=0
+map: 0x02c010000-0x02d000000 ---/rwx tag=0
+map: 0x02d000000-0x02d010000 ---/rwx tag=0
+map: 0x02d010000-0x02e000000 ---/rwx tag=0
+map: 0x02e000000-0x02e010000 ---/rwx tag=0
+map: 0x02e010000-0x02f000000 ---/rwx tag=0
+map: 0x02f000000-0x02f010000 ---/rwx tag=0
+map: 0x02f010000-0x030000000 ---/rwx tag=0
+map: 0x030000000-0x030180000 r--/rwx tag=0
+map: 0x030180000-0x030300000 rw-/rwx tag=0
+map: 0x030300000-0x030800000 ---/rwx tag=0
+map: 0x030800000-0x030a00000 r--/rwx tag=0
+map: 0x030a00000-0x030c00000 rw-/rwx tag=0
+map: 0x030c00000-0x031000000 ---/rwx tag=0
+map: 0x031000000-0x031280000 r--/rwx tag=0
+map: 0x031280000-0x031500000 rw-/rwx tag=0
+map: 0x031500000-0x031800000 ---/rwx tag=0
+map: 0x031800000-0x031b00000 r--/rwx tag=0
+map: 0x031b00000-0x031e00000 rw-/rwx tag=0
+map: 0x031e00000-0x032000000 ---/rwx tag=0
+map: 0x032000000-0x032380000 r--/rwx tag=0
+map: 0x032380000-0x032700000 rw-/rwx tag=0
+map: 0x032700000-0x032800000 ---/rwx tag=0
+map: 0x032800000-0x032880000 r--/rwx tag=0
+map: 0x032880000-0x032900000 rw-/rwx tag=0
+map: 0x032900000-0x033000000 ---/rwx tag=0
+map: 0x033000000-0x033100000 r--/rwx tag=0
+map: 0x033100000-0x033200000 rw-/rwx tag=0
+map: 0x033200000-0x033800000 ---/rwx tag=0
+map: 0x033800000-0x033980000 r--/rwx tag=0
+map: 0x033980000-0x033b00000 rw-/rwx tag=0
+map: 0x033b00000-0x034000000 ---/rwx tag=0
+map: 0x034000000-0x034200000 r--/rwx tag=0
+map: 0x034200000-0x034400000 rw-/rwx tag=0
+map: 0x034400000-0x034800000 ---/rwx tag=0
+map: 0x034800000-0x034a80000 r--/rwx tag=0
+map: 0x034a80000-0x034d00000 rw-/rwx tag=0
+map: 0x034d00000-0x035000000 ---/rwx tag=0
+map: 0x035000000-0x035300000 r--/rwx tag=0
+map: 0x035300000-0x035600000 rw-/rwx tag=0
+map: 0x035600000-0x035800000 ---/rwx tag=0
+map: 0x035800000-0x035b80000 r--/rwx tag=0
+map: 0x035b80000-0x035f00000 rw-/rwx tag=0
+map: 0x035f00000-0x036000000 ---/rwx tag=0
+map: 0x036000000-0x036080000 r--/rwx tag=0
+map: 0x036080000-0x036100000 rw-/rwx tag=0
+map: 0x036100000-0x036800000 ---/rwx tag=0
+map: 0x036800000-0x036900000 r--/rwx tag=0
+map: 0x036900000-0x036a00000 rw-/rwx tag=0
+map: 0x036a00000-0x037000000 ---/rwx tag=0
+map: 0x037000000-0x037180000 r--/rwx tag=0
+map: 0x037180000-0x037300000 rw-/rwx tag=0
+map: 0x037300000-0x037800000 ---/rwx tag=0
+map: 0x037800000-0x037a00000 r--/rwx tag=0
+map: 0x037a00000-0x037c00000 rw-/rwx tag=0
+map: 0x037c00000-0x038000000 ---/rwx tag=0
+map: 0x038000000-0x038280000 r--/rwx tag=0
+map: 0x038280000-0x038500000 rw-/rwx tag=0
+map: 0x038500000-0x039000000 ---/rwx tag=0
+map: 0x039000000-0x039010000 ---/rwx tag=0
+map: 0x039010000-0x03a000000 ---/rwx tag=0
+map: 0x03a000000-0x03a010000 ---/rwx tag=0
+map: 0x03a010000-0x03b000000 ---/rwx tag=0
+map: 0x03b000000-0x03b010000 ---/rwx tag=0
+map: 0x03b010000-0x03c000000 ---/rwx tag=0
+map: 0x03c000000-0x03c010000 ---/rwx tag=0
+map: 0x03c010000-0x03d000000 ---/rwx tag=0
+map: 0x03d000000-0x03d010000 ---/rwx tag=0
+map: 0x03d010000-0x03e000000 ---/rwx tag=0
+map: 0x03e000000-0x03e010000 ---/rwx tag=0
+map: 0x03e010000-0x03f000000 ---/rwx tag=0
+map: 0x03f000000-0x03f010000 ---/rwx tag=0
+map: 0x03f010000-0x050000000 ---/rwx tag=0
+map: 0x050000000-0x050100000 ---/rwx tag=0
+map: 0x050100000-0x051000000 ---/rwx tag=0
+map: 0x051000000-0x051010000 ---/rwx tag=0
+map: 0x051010000-0x052000000 ---/rwx tag=0
+map: 0x052000000-0x052010000 ---/rwx tag=0
+map: 0x052010000-0x053000000 ---/rwx tag=0
+map: 0x053000000-0x053010000 ---/rwx tag=0
+map: 0x053010000-0x054000000 ---/rwx tag=0
+map: 0x054000000-0x054100000 ---/rwx tag=0
+map: 0x054100000-0x055000000 ---/rwx tag=0
+map: 0x055000000-0x055010000 ---/rwx tag=0
+map: 0x055010000-0x056000000 ---/rwx tag=0
+map: 0x056000000-0x056010000 ---/rwx tag=0
+map: 0x056010000-0x057000000 ---/rwx tag=0
+map: 0x057000000-0x057010000 ---/rwx tag=0
+map: 0x057010000-0x058000000 ---/rwx tag=0
+map: 0x058000000-0x058100000 ---/rwx tag=0
+map: 0x058100000-0x059000000 ---/rwx tag=0
+map: 0x059000000-0x059010000 ---/rwx tag=0
+map: 0x059010000-0x05a000000 ---/rwx tag=0
+map: 0x05a000000-0x05a010000 ---/rwx tag=0
+map: 0x05a010000-0x05b000000 ---/rwx tag=0
+map: 0x05b000000-0x05b010000 ---/rwx tag=0
+map: 0x05b010000-0x05c000000 ---/rwx tag=0
+map: 0x05c000000-0x05c010000 ---/rwx tag=0
+map: 0x05c010000-0x05d000000 ---/rwx tag=0
+map: 0x05d000000-0x05d010000 ---/rwx tag=0
+map: 0x05d010000-0x05e000000 ---/rwx tag=0
+map: 0x05e000000-0x05e010000 ---/rwx tag=0
+map: 0x05e010000-0x05f000000 ---/rwx tag=0
+map: 0x05f000000-0x05f010000 ---/rwx tag=0
+map: 0x05f010000-0x060000000 ---/rwx tag=0
+map: 0x060000000-0x063e80000 ---/rwx tag=0
+map: 0x063e80000-0x064000000 ---/rwx tag=0
+map: 0x064000000-0x064010000 ---/rwx tag=0
+map: 0x064010000-0x065000000 ---/rwx tag=0
+map: 0x065000000-0x065010000 ---/rwx tag=0
+map: 0x065010000-0x066000000 ---/rwx tag=0
+map: 0x066000000-0x066010000 ---/rwx tag=0
+map: 0x066010000-0x067000000 ---/rwx tag=0
+map: 0x067000000-0x067010000 ---/rwx tag=0
+map: 0x067010000-0x068000000 ---/rwx tag=0
+map: 0x068000000-0x068010000 ---/rwx tag=0
+map: 0x068010000-0x069000000 ---/rwx tag=0
+map: 0x069000000-0x069010000 ---/rwx tag=0
+map: 0x069010000-0x06a000000 ---/rwx tag=0
+map: 0x06a000000-0x06a010000 ---/rwx tag=0
+map: 0x06a010000-0x06b000000 ---/rwx tag=0
+map: 0x06b000000-0x06b010000 ---/rwx tag=0
+map: 0x06b010000-0x06c000000 ---/rwx tag=0
+map: 0x06c000000-0x06c010000 ---/rwx tag=0
+map: 0x06c010000-0x06d000000 ---/rwx tag=0
+map: 0x06d000000-0x06d010000 ---/rwx tag=0
+map: 0x06d010000-0x06e000000 ---/rwx tag=0
+map: 0x06e000000-0x06e010000 ---/rwx tag=0
+map: 0x06e010000-0x06f000000 ---/rwx tag=0
+map: 0x06f000000-0x06f010000 ---/rwx tag=0
+map: 0x06f010000-0x070000000 ---/rwx tag=0
+map: 0x070000000-0x070010000 ---/rwx tag=0
+map: 0x070010000-0x071000000 ---/rwx tag=0
+map: 0x071000000-0x071010000 ---/rwx tag=0
+map: 0x071010000-0x072000000 ---/rwx tag=0
+map: 0x072000000-0x072010000 ---/rwx tag=0
+map: 0x072010000-0x073000000 ---/rwx tag=0
+map: 0x073000000-0x073010000 ---/rwx tag=0
+map: 0x073010000-0x074000000 ---/rwx tag=0
+map: 0x074000000-0x074010000 ---/rwx tag=0
+map: 0x074010000-0x075000000 ---/rwx tag=0
+map: 0x075000000-0x075010000 ---/rwx tag=0
+map: 0x075010000-0x076000000 ---/rwx tag=0
+map: 0x076000000-0x076010000 ---/rwx tag=0
+map: 0x076010000-0x077000000 ---/rwx tag=0
+map: 0x077000000-0x077010000 ---/rwx tag=0
+map: 0x077010000-0x078000000 ---/rwx tag=0
+map: 0x078000000-0x078010000 ---/rwx tag=0
+map: 0x078010000-0x079000000 ---/rwx tag=0
+map: 0x079000000-0x079010000 ---/rwx tag=0
+map: 0x079010000-0x07a000000 ---/rwx tag=0
+map: 0x07a000000-0x07a010000 ---/rwx tag=0
+map: 0x07a010000-0x07b000000 ---/rwx tag=0
+map: 0x07b000000-0x07b010000 ---/rwx tag=0
+map: 0x07b010000-0x07c000000 ---/rwx tag=0
+map: 0x07c000000-0x07c010000 ---/rwx tag=0
+map: 0x07c010000-0x07d000000 ---/rwx tag=0
+map: 0x07d000000-0x07d010000 ---/rwx tag=0
+map: 0x07d010000-0x07e000000 ---/rwx tag=0
+map: 0x07e000000-0x07e010000 ---/rwx tag=0
+map: 0x07e010000-0x07f000000 ---/rwx tag=0
+map: 0x07f000000-0x07f010000 ---/rwx tag=0
+map: 0x07f010000-0x07ffe0000 ---/rwx tag=0
+map: 0x07ffe0000-0x07ffe8000 r--/rwx tag=0
+map: 0x07ffe8000-0x07fff0000 rw-/rwx tag=0
+map: 0x07fff0000-0x080000000 ---/rwx tag=0
+map: 0x60e6291f2000-0x60e6291f4000 r--/rwx tag=0 native
+map: 0x60e6291f4000-0x60e6291f8000 r-x/rwx tag=0 native
+map: 0x60e6291f8000-0x60e6291fa000 r--/rwx tag=0 native
+map: 0x60e6291fa000-0x60e6291fb000 r--/rwx tag=0 native
+map: 0x60e6291fb000-0x60e6291fc000 rw-/rwx tag=0 native
+map: 0x60e6291fc000-0x60e6292fc000 rw-/rwx tag=0
+map: 0x60e668fbe000-0x60e668fdf000 rw-/rwx tag=0 [heap]
+map: 0x7fab37e00000-0x7fab37e01000 r--/rwx tag=0 lowres-big.so
+map: 0x7fab37e01000-0x7fab37e02000 r-x/rwx tag=0 lowres-big.so
+map: 0x7fab37e02000-0x7fab37e03000 r--/rwx tag=0 lowres-big.so
+map: 0x7fab37e03000-0x7fab37e04000 r--/rwx tag=0 lowres-big.so
+map: 0x7fab37e04000-0x7fab37e05000 rw-/rwx tag=0 lowres-big.so
+map: 0x7fab37e05000-0x7fab57e05000 rw-/rwx tag=0
+map: 0x7fab58000000-0x7fab58021000 rw-/rwx tag=0
+map: 0x7fab58021000-0x7fab5c000000 ---/rwx tag=0
+map: 0x7fab5c000000-0x7fab5c021000 rw-/rwx tag=0
+map: 0x7fab5c021000-0x7fab60000000 ---/rwx tag=0
+map: 0x7fab60000000-0x7fab60021000 rw-/rwx tag=0
+map: 0x7fab60021000-0x7fab64000000 ---/rwx tag=0
+map: 0x7fabe46de000-0x7fabe46df000 ---/rwx tag=0
+map: 0x7fabe46df000-0x7fabe4edf000 rw-/rwx tag=0
+map: 0x7fabe7ede000-0x7fabe7edf000 ---/rwx tag=0
+map: 0x7fabe7edf000-0x7fabe86df000 rw-/rwx tag=0
+map: 0x7fabe86df000-0x7fabe86e0000 ---/rwx tag=0
+map: 0x7fabe86e0000-0x7fabe8ee0000 rw-/rwx tag=0
+map: 0x7fabe8ee0000-0x7fabe9000000 rw-/rwx tag=0
+map: 0x7fabe9000000-0x7fabe9028000 r--/rwx tag=0 libc.so.6
+map: 0x7fabe9028000-0x7fabe91b0000 r-x/rwx tag=0 libc.so.6
+map: 0x7fabe91b0000-0x7fabe91ff000 r--/rwx tag=0 libc.so.6
+map: 0x7fabe91ff000-0x7fabe9203000 r--/rwx tag=0 libc.so.6
+map: 0x7fabe9203000-0x7fabe9205000 rw-/rwx tag=0 libc.so.6
+map: 0x7fabe9205000-0x7fabe9212000 rw-/rwx tag=0
+map: 0x7fabe930e000-0x7fabe930f000 r--/rwx tag=0 lowres-libC.so
+map: 0x7fabe930f000-0x7fabe9310000 r-x/rwx tag=0 lowres-libC.so
+map: 0x7fabe9310000-0x7fabe9311000 r--/rwx tag=0 lowres-libC.so
+map: 0x7fabe9311000-0x7fabe9312000 r--/rwx tag=0 lowres-libC.so
+map: 0x7fabe9312000-0x7fabe9313000 rw-/rwx tag=0 lowres-libC.so
+map: 0x7fabe9313000-0x7fabe9314000 r--/rwx tag=0 lowres-libB.so
+map: 0x7fabe9314000-0x7fabe9315000 r-x/rwx tag=0 lowres-libB.so
+map: 0x7fabe9315000-0x7fabe9316000 r--/rwx tag=0 lowres-libB.so
+map: 0x7fabe9316000-0x7fabe9317000 r--/rwx tag=0 lowres-libB.so
+map: 0x7fabe9317000-0x7fabe9318000 rw-/rwx tag=0 lowres-libB.so
+map: 0x7fabe9318000-0x7fabe9319000 r--/rwx tag=0 lowres-libA.so
+map: 0x7fabe9319000-0x7fabe931a000 r-x/rwx tag=0 lowres-libA.so
+map: 0x7fabe931a000-0x7fabe931b000 r--/rwx tag=0 lowres-libA.so
+map: 0x7fabe931b000-0x7fabe931c000 r--/rwx tag=0 lowres-libA.so
+map: 0x7fabe931c000-0x7fabe931d000 rw-/rwx tag=0 lowres-libA.so
+map: 0x7fabe931d000-0x7fabe9320000 rw-/rwx tag=0
+map: 0x7fabe9342000-0x7fabe9344000 rw-/rwx tag=0
+map: 0x7fabe9344000-0x7fabe9345000 r--/rwx tag=0 ld-linux-x86-64.so.2
+map: 0x7fabe9345000-0x7fabe9370000 r-x/rwx tag=0 ld-linux-x86-64.so.2
+map: 0x7fabe9370000-0x7fabe937a000 r--/rwx tag=0 ld-linux-x86-64.so.2
+map: 0x7fabe937a000-0x7fabe937c000 r--/rwx tag=0 ld-linux-x86-64.so.2
+map: 0x7fabe937c000-0x7fabe937e000 rw-/rwx tag=0 ld-linux-x86-64.so.2
+map: 0x7ffd5cd33000-0x7ffd5cd55000 rw-/rwx tag=0 [stack]
+map: 0x7ffd5cdac000-0x7ffd5cdb0000 r--/rwx tag=0 [vvar]
+map: 0x7ffd5cdb0000-0x7ffd5cdb2000 r-x/rwx tag=0 [vdso]
+map: 0xffffffffff600000-0xffffffffff601000 --x/rwx tag=0 [vsyscall]
+RESULT lowres mode=program entry=free entry_foreign=0 needed=10/10 sweep=127/127 prot4k=ok start_low=0 a_low=0 a_foreign=0 modules=20/20 replace=3/3 b_low=0 b_foreign=0 c_low=0 c_in_holes=0 verdict=pass

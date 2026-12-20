@@ -1,0 +1,7 @@
+./scripts/mac/probes/lowres.c: In function 'measure':
+./scripts/mac/probes/lowres.c:462:5: warning: 'm64' may be used uninitialized [-Wmaybe-uninitialized]
+  462 |     land(P, "malloc64", m64, 64, &nlow);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+./scripts/mac/probes/lowres.c:389:13: note: by argument 3 of type 'const void *' to 'land' declared here
+  389 | static void land(const char *phase, const char *what, const void *p, uint64_t len, int *nlow) {
+      |             ^~~~

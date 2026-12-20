@@ -1,0 +1,25 @@
+mac-test 2: linux x86_64, results in results/mac-test/20261220-150617-linux-x86_64/
+== S0 system
+== S1 low memory (lowmap.c)
+== S7 low range recipe (lowres.c)
+== S2 floating point (fp.c)
+== S3 SSE (sse.c, avx2.c)
+== S4 speed (bench.c)
+== S8 first launch (gencode.awk, firstlaunch.c, launch.c)
+== S5 toolkit portability (syntax only)
+S5: fetching the AntiStatic Recomp Toolkit (source only, nothing from it is run) at commit d25ba47b3aed5440857643c29218168aae4fb567
+    from a local repository (MACTEST_TOOLKIT_URL) into build/mac-test/antistatic
+== S6 finish: summary and privacy scrub
+
+==== mac-test finished in 90 s (linux x86_64)
+Low 32-bit memory, native: yes  (4 KiB protection: ok)
+x87/long double vs x86-64 reference: 0 of 212 lines differ (basic 0, precision 0, rounding 0, flags 0, transcendental 0)
+SSE vs reference: 0 differ (MXCSR 0, approximations 0); AVX2: 0
+Low range reserved at the first line of main, native: pass=20/20 distinct_results=1
+x87 / SSE2 double, same work: fld+fstp f64 1.58, fadd 1.84, fmul 1.42, fxch 0.95, fcomi 0.97
+Speed (ns/iteration): int 2.257, mem32 1.707, x87trans 71.244
+Toolkit runtime syntax check, x86_64: ok=38 failed=0 skipped=1
+
+Results: results/mac-test/20261220-150617-linux-x86_64/ (summary.md and raw/)
+To send them back, from the repository folder:
+    git add results/mac-test ; git commit -m "Mac test results" ; git push
