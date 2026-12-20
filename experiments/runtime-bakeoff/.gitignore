@@ -1,0 +1,21 @@
+# Files the trial scripts write when run in place: never commit them (generated C, toolkit copies,
+# outputs derived from game or Wine binaries).
+*/*/game/
+*/*/gen/
+*/*/gen.new/
+*/*/obj/
+*/*/obj_diag/
+*/*/bin/
+*/*/out/
+*/*/runs/
+*/*/logs/
+*/*/build/
+*/*/build-*/
+*/*/lift/
+*/*/lift_p/
+*/*/scratch_*/
+*/*/results.tsv
+*/*/imports.tsv
+*/crt/src/crt_build.py
+*/crt/src/translator_patched/
+*/crt/src/lift/

@@ -12,7 +12,9 @@ usage: python3 lift_driver.py <pe> <catalog.json> <out_gen_dir> [seeds.json] [--
   catalog.json  disasm32 output (tools/disasm/disasm32.py ... -o functions.json)
   seeds.json    optional extra entry points (e.g. vtable_scan --seeds output)
   --stats       where to write the drive32 stats (default: lift_stats.json next to out_gen_dir)
-Environment: PCRECOMP (required). Note: lift_image deletes and recreates out_gen_dir.
+Environment: PCRECOMP (required). LIFT_OVERRIDE (optional): a folder searched before pcrecomp's own
+tools/lift, for patched copies of lifter modules (used by experiments/runtime-bakeoff/pcrecomp/crt).
+Note: lift_image deletes and recreates out_gen_dir.
 """
 import glob, json, os, re, sys, time
 
@@ -30,6 +32,9 @@ if len(args) not in (3, 4):
 T = os.path.join(PCRECOMP, 'tools')
 for d in ('lift', 'pe', 'disasm'):
     sys.path.insert(0, os.path.join(T, d))
+# bake-off: an override folder with patched copies of lifter modules (LIFT_OVERRIDE), searched first
+if os.environ.get('LIFT_OVERRIDE'):
+    sys.path.insert(0, os.environ['LIFT_OVERRIDE'])
 try:
     sys.stdout.reconfigure(line_buffering=True)
 except Exception:

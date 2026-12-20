@@ -1,0 +1,22 @@
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -1885,6 +1885,19 @@
+                     lines.append(f"{{ int64_t _q = fp_st0_to_i64(_st[0], g_st_i64[0], _fpu_cw);{pop} "
+                                  f"MEM64({addr}) = (uint64_t)_q; }} {comment}")
+ 
++        elif m == 'fisttp':
++            # SSE3 fisttp: store st(0) as an integer truncated toward zero
++            # (whatever the control word says), then pop. Out of range or NaN
++            # gives the integer indefinite value (the most negative integer).
++            # [bake-off patch: was UNIMPLEMENTED]
++            if ops and ops[0].type == X86_OP_MEM:
++                addr = self._fmt_mem_addr(ops[0].mem)
++                bits = {2: 16, 4: 32}.get(ops[0].size, 64)
++                lim = {16: '32768.0', 32: '2147483648.0', 64: '9223372036854775808.0'}[bits]
++                st = {16: 'MEM16', 32: 'MEM32', 64: 'MEM64'}[bits]
++                lines.append(f"{{ double _v = fp_pop(); int{bits}_t _q = (_v > -{lim} - 1.0 && _v < {lim}) ? (int{bits}_t)_v : "
++                             f"(int{bits}_t)((uint{bits}_t)1 << {bits - 1}); {st}({addr}) = (uint{bits}_t)_q; }} {comment}")
++
+         elif m == 'fadd':
+             if ops:
+                 lines.append(f"{self._fpu_dst(ops)} += {self._fmt_fpu_src(ops)}; {comment}")

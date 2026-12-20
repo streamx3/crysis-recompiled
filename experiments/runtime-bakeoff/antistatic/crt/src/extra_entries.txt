@@ -1,0 +1,2 @@
+0x401010 cmp_int (src/mkexe.py)
+0x401030 set_flag (src/mkexe.py)

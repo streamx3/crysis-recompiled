@@ -24,8 +24,12 @@ same build.
     shader caches), level load 30.27 s.
   - 32-bit DX9 ran: 42.34 / 55.82 / 50.45 / 54.32, level load 15.79 s (warm caches, so not
     directly comparable with the 64-bit run).
-  - 64-bit DX10 has not rendered a frame yet (8 attempts). The cause found so far is a
-    DirectInput hang while the game window has no focus; DX10 is not measured.
+  - 64-bit DX10 did not render in the baseline runs (8 attempts, made while the screen was
+    locked: a DirectInput hang while the game window has no focus). It runs from an unlocked
+    session. At 1920x1200 windowed with Microsoft's D3DX DLLs in the prefix: DX10 38.2 FPS
+    average (lowest 31.2), DX9 34.0 (lowest 24.0).
+  - Under DX9 with Wine's own D3DX DLL, water and fog rendered wrong in a play test;
+    `scripts/baseline/install-ms-d3dx.sh` installs Microsoft's. Not yet confirmed in play.
   - The engine hangs on quit after a timedemo.
 - Lift experiment with pcrecomp (commit 5c61db4) on CryInput.dll and CrySystem.dll, both
   bitnesses, without patching the tool:
@@ -41,10 +45,20 @@ same build.
   system DLLs; four existing recompilation runtimes each declare 311-351 of those 499
   (source read, not run). A headless server start with one map load calls 229 unique API
   functions from 15 game modules, with no renderer, sound or input module loaded.
-- Not done: a native build of any module, DX10 measurements, a warm-cache re-run of the
-  64-bit DX9 benchmark, the in-game resolution list.
+- Runtime bake-off: pcrecomp and the AntiStatic Recomp Toolkit each ran the game's lifted
+  `ijl15.dll` (JPEG decode, byte-identical output between the two) and a lifted Wine
+  `msvcr80.dll` (19 of 20 C-runtime tests pass on both, 1 not run) natively on Linux.
+  AntiStatic was about 11-12 times faster at default flags and stops on an untranslated
+  instruction where pcrecomp continues with a wrong result. AntiStatic also translated 16
+  game modules in one run (53,154 functions; all 401 files compile; not linked or run).
+  Decision: build on AntiStatic, Linux first; first target the 32-bit headless server.
+- Not done: a native build that runs any game module other than `ijl15.dll`, a warm-cache
+  re-run of the 64-bit DX9 benchmark at the baseline resolution, the in-game resolution list.
 
 Details and all numbers: [docs/experiments/2026-12-baseline-and-lift.md](docs/experiments/2026-12-baseline-and-lift.md).
+Runtime bake-off (AntiStatic against pcrecomp on ijl15.dll and a lifted Wine msvcr80.dll):
+[docs/experiments/2026-12-runtime-bakeoff.md](docs/experiments/2026-12-runtime-bakeoff.md). Play-test notes under
+Proton: [docs/experiments/2026-12-proton-notes.md](docs/experiments/2026-12-proton-notes.md).
 
 ## Repository layout
 
@@ -57,6 +71,10 @@ Details and all numbers: [docs/experiments/2026-12-baseline-and-lift.md](docs/ex
     scripts/lift/pcrecomp32 driver and measurement scripts for pcrecomp's 32-bit path
     scripts/lift/pcrecomp64 measurement scripts for pcrecomp's 64-bit path
     scripts/verify/         independent recount of lifted output (census, .pdata)
+    scripts/bakeoff/        sandbox (bubblewrap) and test-JPEG generator for the runtime bake-off
+    scripts/compare/        function-discovery comparison of two lifters
+    scripts/analysis/       API-coverage matchers and module/CRT header facts
+    experiments/runtime-bakeoff/  host-side harnesses, shims and toolkit diffs of the runtime bake-off
 
 ## Reproducing the Proton baseline
 

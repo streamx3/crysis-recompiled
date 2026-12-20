@@ -1,0 +1,13 @@
+--- a/tools/lift/lift32_sse.py
++++ b/tools/lift/lift32_sse.py
+@@ -120,6 +120,10 @@
+         return one(f"MEM64({addr(d)}) = _xmm[{_xi(s)}].u64[{h}];")
+     if m == 'movlhps':
+         return one(f"_xmm[{di}].u64[1] = _xmm[{_xi(s)}].u64[0];")
++    if m == 'movddup':     # SSE3: the low quadword into both halves [bake-off patch: was UNIMPLEMENTED]
++        if _xi(s) is not None:
++            return one(f"{{ uint64_t _q = _xmm[{_xi(s)}].u64[0]; _xmm[{di}].u64[0] = _q; _xmm[{di}].u64[1] = _q; }}")
++        return one(f"{{ uint64_t _q = MEM64({addr(s)}); _xmm[{di}].u64[0] = _q; _xmm[{di}].u64[1] = _q; }}")
+     if m == 'movhlps':
+         return one(f"_xmm[{di}].u64[0] = _xmm[{_xi(s)}].u64[1];")
+     if m == 'movd':

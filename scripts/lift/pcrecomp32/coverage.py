@@ -19,7 +19,10 @@ for a in addrs:
     for i in md.disasm(code[off:off + 16], va, 1):
         cov[off:off + i.size] = b'\1' * i.size
 relocated = bytearray(n)
-for b in pe.DIRECTORY_ENTRY_BASERELOC:
+# A PE without a relocation directory (for example CrysisHeadlessServer.exe) has no
+# DIRECTORY_ENTRY_BASERELOC attribute: treat it as "no relocations".
+has_relocs = hasattr(pe, 'DIRECTORY_ENTRY_BASERELOC')
+for b in getattr(pe, 'DIRECTORY_ENTRY_BASERELOC', []):
     for e in b.entries:
         if e.type == 3 and text.VirtualAddress <= e.rva < text.VirtualAddress + n:
             o = e.rva - text.VirtualAddress
@@ -49,7 +52,7 @@ for i, j in other_runs:
     if j - i < 16: continue
     for ins in md.disasm(code[i:j], cs + i):
         mn[ins.mnemonic] += 1; sweep_insns += 1
-out = dict(text_bytes=n, lifted_instruction_bytes=covered, pct=round(100*covered/n, 2),
+out = dict(text_bytes=n, has_relocations=has_relocs, lifted_instruction_bytes=covered, pct=round(100*covered/n, 2),
            unreached_bytes=n - covered, unreached_breakdown=dict(gap), unreached_runs=len(runs),
            other_runs=len(other_runs), other_runs_ge16=sum(1 for i,j in other_runs if j-i>=16),
            largest_other_runs=['0x%08X+%d' % (cs + i, j - i) for i, j in big],
