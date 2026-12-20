@@ -66,3 +66,16 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# crysis-recompiled: generated output, game data and local environments stay out of the repository
+work/
+gen/
+gen_*/
+build/
+logs/
+*.pak
+__pycache__/
+*.pyc
+pylib/
+.venv/
+scripts/env.sh
