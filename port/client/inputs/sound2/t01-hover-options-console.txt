@@ -1,0 +1,48 @@
+# I1 at 1280x800 (back-buffer pixels): hover each main-menu item, OPTIONS and back, console command
+wait 12
+shot 00-menu-start
+move 230 290
+wait 1.0
+shot 01-hover-single-player
+move 230 352
+wait 1.0
+shot 02-hover-multiplayer
+move 230 415
+wait 1.0
+shot 03-hover-mods
+move 230 478
+wait 1.0
+shot 04-hover-profile
+move 230 540
+wait 1.0
+shot 05-hover-options
+move 230 602
+wait 1.0
+shot 06-hover-credits
+move 230 665
+wait 1.0
+shot 07-hover-quit
+move 230 540
+wait 0.5
+click
+wait 3
+shot 08-options-screen
+key Escape
+wait 3
+shot 09-back-to-menu
+key Grave
+wait 1.5
+shot 10-console-open
+type r_Width
+key Return
+wait 0.5
+type cl_fov 61
+key Return
+wait 0.5
+type cl_fov
+key Return
+wait 1
+shot 11-console-typed
+key Grave
+wait 1.5
+shot 12-console-closed

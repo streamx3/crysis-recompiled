@@ -1,0 +1,23 @@
+# textpad k01 (T4): a click whose down and up reach the program in the same host pump (no gap), then a normal one
+until_frames 400
+wait 3
+move 230 540
+wait 1
+shot 00-hover-options
+down
+up
+wait 3
+shot 01-after-zero-gap-click
+wait 1
+move 230 540
+wait 1
+click
+wait 3
+shot 02-after-normal-click
+key Escape
+wait 3
+key Grave
+wait 1.5
+type quit
+wait 0.5
+key Return

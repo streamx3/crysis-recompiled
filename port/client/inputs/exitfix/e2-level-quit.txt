@@ -1,0 +1,13 @@
+# exitfix E2: island from the command line (-DEVMODE +map island +hud_startPaused 0: the intro starts without the "press any
+# key" prompt), about 60 s into the intro, then the console's quit (the key under Escape, `quit`, Return).
+# The level loads in about 21 s on a quiet machine; the waits leave room for a loaded one.
+wait 85
+shot e2-before-quit
+wait 2
+key Grave
+wait 2
+type quit
+wait 1
+shot e2-console-quit
+wait 1
+key Return

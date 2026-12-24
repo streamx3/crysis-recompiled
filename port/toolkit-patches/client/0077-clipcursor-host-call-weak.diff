@@ -1,0 +1,25 @@
+runtime user32x.c: ClipCursor's call into win.c (host_clip_cursor, input's i10) is a weak reference, so a runtime built without win.c (the headless server build, the client-runtime test harness) still links; found by the merged tree's runtime tests
+--- a/runtime/win32/user32x.c
++++ b/runtime/win32/user32x.c
+@@ -354,16 +354,18 @@
+ static int32_t clip_r[4];
+ API(USER32, ClipCursor, 1)
+ {
+-    extern void host_clip_cursor(int on, int l, int t, int r, int b);
++    /* (port/client/merged) weak: win.c, the SDL window layer, defines it; a build without win.c (the headless server
++       build, the client-runtime test harness) has no host pointer to confine and must still link */
++    extern void host_clip_cursor(int on, int l, int t, int r, int b) __attribute__((weak));
+     if (ARG(0)) {
+         for (int i = 0; i < 4; i++) clip_r[i] = (int32_t)R32(ARG(0) + 4 * i);
+         clip_on = 1;
+         LOG(LOG_WIN, "ClipCursor(%d,%d %d,%d)", clip_r[0], clip_r[1], clip_r[2], clip_r[3]);
+-        host_clip_cursor(1, clip_r[0], clip_r[1], clip_r[2], clip_r[3]);
++        if (host_clip_cursor) host_clip_cursor(1, clip_r[0], clip_r[1], clip_r[2], clip_r[3]);
+     } else {
+         clip_on = 0;
+         LOG(LOG_WIN, "ClipCursor(NULL)");
+-        host_clip_cursor(0, 0, 0, 0, 0);
++        if (host_clip_cursor) host_clip_cursor(0, 0, 0, 0, 0);
+     }
+     return 1;
+ }

@@ -1,0 +1,467 @@
+Code pages as Windows answers them: 1252/437/850/20127/UTF-8 in MultiByteToWideChar, WideCharToMultiByte, GetCPInfo, IsValidCodePage, IsDBCSLeadByteEx; others refused (codepage.c).
+--- a/runtime/win32/codepage.c
++++ b/runtime/win32/codepage.c
+@@ -0,0 +1,268 @@
++/* codepage.c (port/client/textpad): Windows' code pages for MultiByteToWideChar, WideCharToMultiByte, GetCPInfo,
++   IsValidCodePage, IsDBCSLeadByte(Ex) and the runtime's own ANSI conversions (kernel32.c).
++
++   IMPLEMENTED: 1252 (the ANSI code page, CP_ACP and CP_THREAD_ACP), 437 (the OEM code page, CP_OEMCP), 850, 20127
++   (US-ASCII: msvcr80's "C" locale asks for it) and 65001 (UTF-8). Every other code page, CP_MACCP (10000), CP_SYMBOL
++   (42) and UTF-7 (65000) included, is REFUSED: IsValidCodePage answers FALSE, GetCPInfo and the conversions fail with
++   ERROR_INVALID_PARAMETER, as Windows does for a code page it has not installed. Nothing is treated as 1252 silently.
++   The tables are tools/gen_cp_tables.py's (Python's codecs, with Windows' differences filled in: see there).
++
++   Rules followed (Windows Vista and later, which is also what Wine answers; where Windows XP differs it is said):
++   - count -1: the input runs up to and including its terminator, and the terminator is converted (counted) too;
++     any other negative count is taken the same way (as Wine; Windows documents only -1).
++   - count 0, a NULL source, a negative output size, a NULL output with a non-zero size, or output overlapping the
++     input: ERROR_INVALID_PARAMETER.
++   - output size 0: nothing written, the size needed returned.
++   - output too small: what fits is written (whole characters), then 0 and ERROR_INSUFFICIENT_BUFFER. (A program that
++     passes its string length as the size, without room for the terminator, gets the characters without it: Crysis's
++     CrySystem does this, measured.)
++   - flags: MultiByteToWideChar accepts MB_PRECOMPOSED 1, MB_COMPOSITE 2 (not with 1), MB_USEGLYPHCHARS 4,
++     MB_ERR_INVALID_CHARS 8; for UTF-8 only MB_ERR_INVALID_CHARS. WideCharToMultiByte accepts WC_DISCARDNS 0x10,
++     WC_SEPCHARS 0x20, WC_DEFAULTCHAR 0x40, WC_COMPOSITECHECK 0x200, WC_NO_BEST_FIT_CHARS 0x400; WC_ERR_INVALID_CHARS
++     0x80 for UTF-8 only. Others: ERROR_INVALID_FLAGS.
++   - UTF-8 input: shortest forms only. Overlong forms (C0, C1, E0 80..9F, F0 80..8F), encoded surrogates (ED A0..BF),
++     values above U+10FFFF (F4 90.., F5..FF), stray continuation bytes and sequences cut short are invalid. Each
++     invalid stretch (the "maximal subpart" of Unicode 15 section 3.9: a lead byte with the continuation bytes that
++     were still possible after it, or one byte) becomes ONE U+FFFD, and with MB_ERR_INVALID_CHARS the call fails with
++     ERROR_NO_UNICODE_TRANSLATION. Windows XP dropped invalid bytes instead of replacing them. Wine replaces a sequence
++     cut short by the END of the input together with everything after its lead byte (one U+FFFD); here the bytes that
++     cannot belong to it are kept, as Python and the Unicode recommendation do. Which of the two Windows 10 follows
++     for that one case is NOT verified here.
++   - UTF-8 output: a surrogate pair becomes one 4-byte sequence; an unpaired surrogate becomes U+FFFD (EF BF BD), or
++     with WC_ERR_INVALID_CHARS the call fails with ERROR_NO_UNICODE_TRANSLATION. (Windows XP wrote the surrogate as a
++     3-byte sequence.) lpDefaultChar and lpUsedDefaultChar must be NULL for UTF-8 (ERROR_INVALID_PARAMETER).
++   - single-byte output: a character the code page lacks becomes lpDefaultChar's first byte, or the code page's
++     default '?', and *lpUsedDefaultChar is set to TRUE. SIMPLIFIED: Windows first tries its "best fit" table (U+0100
++     to 'A' and so on) unless WC_NO_BEST_FIT_CHARS is given; that table is not here, so such a character becomes the
++     default character (logged once per run). WC_COMPOSITECHECK: a base character followed by a combining mark is not
++     composed (SIMPLIFIED, logged once when it would matter). MB_COMPOSITE: precomposed output (SIMPLIFIED, logged).
++   - MB_ERR_INVALID_CHARS on a single-byte code page: every byte of 1252, 437, 850 and 20127 is defined (1252's
++     five holes map to the C1 controls of the same value, as Windows), so it never fails. */
++#define _GNU_SOURCE
++#include <pthread.h>
++#include <stdlib.h>
++#include <string.h>
++#include "runtime.h"
++#include "codepage.h"
++#include "codepage_tables.h"
++
++#define ERROR_INVALID_PARAMETER 87u
++#define ERROR_INSUFFICIENT_BUFFER 122u
++#define ERROR_INVALID_FLAGS 1004u
++#define ERROR_NO_UNICODE_TRANSLATION 1113u
++
++/* MB_USEGLYPHCHARS: the glyphs of 437's (and 850's) bytes 0x01..0x1F and 0x7F */
++static const uint16_t oem_glyph[32] = {
++    0x0000, 0x263a, 0x263b, 0x2665, 0x2666, 0x2663, 0x2660, 0x2022, 0x25d8, 0x25cb, 0x25d9, 0x2642, 0x2640, 0x266a,
++    0x266b, 0x263c, 0x25ba, 0x25c4, 0x2195, 0x203c, 0x00b6, 0x00a7, 0x25ac, 0x21a8, 0x2191, 0x2193, 0x2192, 0x2190,
++    0x221f, 0x2194, 0x25b2, 0x25bc};
++
++typedef struct { uint32_t cp; const uint16_t *hi; int glyphs; uint8_t *rev; uint8_t *rev_ok; } Sbcs;
++static Sbcs sbcs[] = {
++    {1252, cp1252_hi, 0, NULL, NULL},
++    {437, cp437_hi, 1, NULL, NULL},
++    {850, cp850_hi, 1, NULL, NULL},
++    {20127, cp20127_hi, 0, NULL, NULL},
++};
++
++uint32_t cp_resolve(uint32_t cp)
++{
++    switch (cp) {
++    case 0: case 3: return CP_ANSI;        /* CP_ACP, CP_THREAD_ACP */
++    case 1: return CP_OEM;                 /* CP_OEMCP */
++    case 2: return 10000;                  /* CP_MACCP: Mac Roman (not implemented) */
++    default: return cp;
++    }
++}
++
++static Sbcs *sbcs_of(uint32_t cp)
++{
++    for (unsigned i = 0; i < sizeof sbcs / sizeof *sbcs; i++)
++        if (sbcs[i].cp == cp) return &sbcs[i];
++    return NULL;
++}
++
++int cp_valid(uint32_t cp) { return cp == 65001 || sbcs_of(cp) != NULL; }
++
++/* (reverse tables: built once, at first use) */
++static pthread_mutex_t build_lock = PTHREAD_MUTEX_INITIALIZER;
++static void build_rev(Sbcs *s)
++{
++    uint8_t *rev = calloc(65536, 1), *ok = calloc(65536 / 8, 1);
++    for (int b = 255; b >= 0; b--) {      /* (a value reached by two bytes, as 20127's: the lower byte) */
++        uint16_t w = b < 0x80 ? (uint16_t)b : s->hi[b - 0x80];
++        if (s->cp == 20127 && b >= 0x80) continue;   /* (20127: 0x80..0xFF read as ASCII, written only as 0x00..0x7F) */
++        rev[w] = (uint8_t)b;
++        ok[w >> 3] |= (uint8_t)(1u << (w & 7));
++    }
++    s->rev = rev;
++    __atomic_store_n(&s->rev_ok, ok, __ATOMIC_RELEASE);
++}
++static void rev_ready(Sbcs *s)
++{
++    if (__atomic_load_n(&s->rev_ok, __ATOMIC_ACQUIRE)) return;
++    pthread_mutex_lock(&build_lock);
++    if (!s->rev_ok) build_rev(s);
++    pthread_mutex_unlock(&build_lock);
++}
++
++static inline uint16_t ld16(const uint8_t *p) { uint16_t v; memcpy(&v, p, 2); return v; }
++static inline void st16(uint8_t *p, uint16_t v) { memcpy(p, &v, 2); }
++
++static int overlap(const void *a, size_t na, const void *b, size_t nb)
++{
++    const char *x = a, *y = b;
++    return nb && na && x < y + nb && y < x + na;
++}
++
++static void simplified_once(int *flag, const char *what)
++{
++    if (!__atomic_exchange_n(flag, 1, __ATOMIC_RELAXED))
++        LOG(LOG_ALWAYS, "SIMPLIFIED: %s", what);
++}
++
++/* ------------------------------------------------------------------ UTF-8 */
++/* one code point from s[0..n): its value (0xFFFFFFFF invalid) and the bytes it took (>= 1): Unicode's maximal subpart */
++static uint32_t utf8_next(const uint8_t *s, int n, int *took)
++{
++    uint8_t b = s[0];
++    *took = 1;
++    if (b < 0x80) return b;
++    int len;
++    uint32_t v;
++    uint8_t lo = 0x80, hi = 0xbf;
++    if (b >= 0xc2 && b <= 0xdf) { len = 2; v = b & 0x1f; }
++    else if (b >= 0xe0 && b <= 0xef) { len = 3; v = b & 0x0f; if (b == 0xe0) lo = 0xa0; if (b == 0xed) hi = 0x9f; }
++    else if (b >= 0xf0 && b <= 0xf4) { len = 4; v = b & 0x07; if (b == 0xf0) lo = 0x90; if (b == 0xf4) hi = 0x8f; }
++    else return 0xffffffffu;               /* 80..C1, F5..FF */
++    for (int i = 1; i < len; i++) {
++        if (i >= n) return 0xffffffffu;    /* cut short by the end: the lead and what followed it so far */
++        uint8_t c = s[i];
++        if (c < lo || c > hi) return 0xffffffffu;
++        lo = 0x80; hi = 0xbf;
++        v = (v << 6) | (c & 0x3f);
++        *took = i + 1;
++    }
++    return v;
++}
++
++/* ------------------------------------------------------------------ the conversions (host pointers) */
++int cp_mb_to_wide(uint32_t cp_in, uint32_t flags, const uint8_t *src, int n, uint8_t *dst, int cap, uint32_t *err)
++{
++    uint32_t cp = cp_resolve(cp_in);
++    *err = 0;
++    if (!src || n == 0 || cap < 0 || (!dst && cap)) { *err = ERROR_INVALID_PARAMETER; return 0; }
++    if (n < 0) n = (int)strlen((const char *)src) + 1;
++    if (cap && overlap(src, (size_t)n, dst, (size_t)cap * 2)) { *err = ERROR_INVALID_PARAMETER; return 0; }
++    Sbcs *s = sbcs_of(cp);
++    if (!s && cp != 65001) { *err = ERROR_INVALID_PARAMETER; return 0; }
++    if (cp == 65001 ? (flags & ~8u) != 0 : (flags & ~15u) != 0 || (flags & 3u) == 3u) { *err = ERROR_INVALID_FLAGS; return 0; }
++    static int composite_said;
++    if (s && (flags & 2u)) simplified_once(&composite_said, "MultiByteToWideChar MB_COMPOSITE: precomposed characters returned");
++    int k = 0, bad = 0, full = 0;
++    for (int i = 0; i < n;) {
++        uint32_t u;
++        int took = 1;
++        if (s) {
++            uint8_t b = src[i];
++            u = b >= 0x80 ? s->hi[b - 0x80] : b;
++            if ((flags & 4u) && s->glyphs) u = b == 0x7f ? 0x2302 : b < 0x20 ? oem_glyph[b] : u;
++        } else {
++            u = utf8_next(src + i, n - i, &took);
++            if (u == 0xffffffffu) { bad = 1; u = 0xfffd; }
++        }
++        i += took;
++        int units = u >= 0x10000 ? 2 : 1;
++        if (cap) {
++            if (k + units > cap) { full = 1; break; }
++            if (units == 2) {
++                st16(dst + 2 * k, (uint16_t)(0xd800 + ((u - 0x10000) >> 10)));
++                st16(dst + 2 * k + 2, (uint16_t)(0xdc00 + ((u - 0x10000) & 0x3ff)));
++            } else st16(dst + 2 * k, (uint16_t)u);
++        }
++        k += units;
++    }
++    if (bad && (flags & 8u)) { *err = ERROR_NO_UNICODE_TRANSLATION; return 0; }
++    if (full) { *err = ERROR_INSUFFICIENT_BUFFER; return 0; }
++    return k;
++}
++
++int cp_wide_to_mb(uint32_t cp_in, uint32_t flags, const uint8_t *src, int n, uint8_t *dst, int cap,
++                  const uint8_t *defchar, int *used_default, uint32_t *err)
++{
++    uint32_t cp = cp_resolve(cp_in);
++    *err = 0;
++    if (used_default) *used_default = 0;
++    if (!src || n == 0 || cap < 0 || (!dst && cap)) { *err = ERROR_INVALID_PARAMETER; return 0; }
++    if (n < 0) { n = 0; while (ld16(src + 2 * n)) n++; n++; }
++    if (cap && overlap(src, (size_t)n * 2, dst, (size_t)cap)) { *err = ERROR_INVALID_PARAMETER; return 0; }
++    Sbcs *s = sbcs_of(cp);
++    if (!s && cp != 65001) { *err = ERROR_INVALID_PARAMETER; return 0; }
++    if (cp == 65001) {
++        if (flags & ~0x80u) { *err = ERROR_INVALID_FLAGS; return 0; }
++        if (defchar || used_default) { *err = ERROR_INVALID_PARAMETER; return 0; }
++    } else if (flags & ~(0x10u | 0x20u | 0x40u | 0x200u | 0x400u)) { *err = ERROR_INVALID_FLAGS; return 0; }
++    if (s) rev_ready(s);
++    static int bestfit_said, compose_said;
++    int k = 0, bad = 0, full = 0, used = 0;
++    uint8_t dch = defchar ? defchar[0] : '?';
++    for (int i = 0; i < n;) {
++        uint32_t w = ld16(src + 2 * i), u = w;
++        int took = 1;
++        if (w >= 0xd800 && w <= 0xdbff && i + 1 < n && ld16(src + 2 * i + 2) >= 0xdc00 && ld16(src + 2 * i + 2) <= 0xdfff) {
++            u = 0x10000 + ((w - 0xd800) << 10) + (ld16(src + 2 * i + 2) - 0xdc00);
++            took = 2;
++        }
++        i += took;
++        uint8_t out[4];
++        int len;
++        if (s) {
++            if (took == 1 && (s->rev_ok[u >> 3] >> (u & 7) & 1)) { out[0] = s->rev[u]; }
++            else {
++                out[0] = dch;
++                used = 1;
++                if (!(flags & 0x400u) && u >= 0x80)
++                    simplified_once(&bestfit_said, "WideCharToMultiByte: no best-fit table, a character the code page lacks became the default character");
++            }
++            if ((flags & 0x200u) && i < n && ld16(src + 2 * i) >= 0x300 && ld16(src + 2 * i) <= 0x36f)
++                simplified_once(&compose_said, "WideCharToMultiByte WC_COMPOSITECHECK: a combining mark was not composed");
++            len = 1;
++        } else {
++            if (u >= 0xd800 && u <= 0xdfff) { bad = 1; u = 0xfffd; }
++            if (u < 0x80) { out[0] = (uint8_t)u; len = 1; }
++            else if (u < 0x800) { out[0] = 0xc0 | u >> 6; out[1] = 0x80 | (u & 0x3f); len = 2; }
++            else if (u < 0x10000) { out[0] = 0xe0 | u >> 12; out[1] = 0x80 | (u >> 6 & 0x3f); out[2] = 0x80 | (u & 0x3f); len = 3; }
++            else { out[0] = 0xf0 | u >> 18; out[1] = 0x80 | (u >> 12 & 0x3f); out[2] = 0x80 | (u >> 6 & 0x3f); out[3] = 0x80 | (u & 0x3f); len = 4; }
++        }
++        if (cap) {
++            if (k + len > cap) { full = 1; break; }
++            memcpy(dst + k, out, (size_t)len);
++        }
++        k += len;
++    }
++    if (bad && (flags & 0x80u)) { *err = ERROR_NO_UNICODE_TRANSLATION; return 0; }
++    if (used_default) *used_default = used;
++    if (full) { *err = ERROR_INSUFFICIENT_BUFFER; return 0; }
++    return k;
++}
++
++/* the runtime's own single characters in the ANSI code page (GetStringTypeA, LCMapStringA, file names ...) */
++uint16_t cp_ansi_to_wide(uint8_t b) { return b >= 0x80 ? cp1252_hi[b - 0x80] : b; }
++uint8_t cp_wide_to_ansi(uint16_t w)
++{
++    Sbcs *s = sbcs_of(CP_ANSI);
++    rev_ready(s);
++    return (s->rev_ok[w >> 3] >> (w & 7) & 1) ? s->rev[w] : '?';
++}
++
++/* CPINFO {MaxCharSize, DefaultChar[2], LeadByte[12]} (20 bytes): 0 if the code page is not implemented */
++int cp_info(uint32_t cp_in, uint8_t *info)
++{
++    uint32_t cp = cp_resolve(cp_in);
++    if (!cp_valid(cp)) return 0;
++    memset(info, 0, 20);
++    uint32_t max = cp == 65001 ? 4 : 1;
++    memcpy(info, &max, 4);
++    info[4] = '?';
++    return 1;
++}
+--- a/runtime/win32/codepage.h
++++ b/runtime/win32/codepage.h
+@@ -0,0 +1,15 @@
++/* codepage.h (port/client/textpad): Windows' code pages (codepage.c). Host pointers (guest memory is addressable). */
++#pragma once
++#include <stdint.h>
++#define CP_ANSI 1252u                     /* GetACP */
++#define CP_OEM 437u                       /* GetOEMCP, GetConsoleCP */
++uint32_t cp_resolve(uint32_t cp);         /* CP_ACP 0, CP_OEMCP 1, CP_MACCP 2, CP_THREAD_ACP 3 -> the code page */
++int cp_valid(uint32_t cp);                /* implemented (IsValidCodePage) */
++/* MultiByteToWideChar / WideCharToMultiByte: counts as Windows' (n -1: to and with the terminator; cap 0: size
++   query; cap in UTF-16 units / bytes); returns the count, or 0 with *err set */
++int cp_mb_to_wide(uint32_t cp, uint32_t flags, const uint8_t *src, int n, uint8_t *dst, int cap, uint32_t *err);
++int cp_wide_to_mb(uint32_t cp, uint32_t flags, const uint8_t *src, int n, uint8_t *dst, int cap,
++                  const uint8_t *defchar, int *used_default, uint32_t *err);
++uint16_t cp_ansi_to_wide(uint8_t b);      /* one byte of the ANSI code page */
++uint8_t cp_wide_to_ansi(uint16_t w);      /* '?' for what it lacks */
++int cp_info(uint32_t cp, uint8_t *cpinfo);   /* GetCPInfo's 20 bytes; 0 if not implemented */
+--- a/runtime/win32/codepage_tables.h
++++ b/runtime/win32/codepage_tables.h
+@@ -0,0 +1,54 @@
++/* codepage_tables.h: generated by tools/gen_cp_tables.py from Python 3.12.3's codecs (see there for the differences
++   from Windows that it fills in). Bytes 0x80..0xFF of each single-byte code page as UTF-16. */
++static const uint16_t cp1252_hi[128] = {
++    0x20ac, 0x0081, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039,
++    0x0152, 0x008d, 0x017d, 0x008f, 0x0090, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
++    0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0x009d, 0x017e, 0x0178, 0x00a0, 0x00a1, 0x00a2, 0x00a3,
++    0x00a4, 0x00a5, 0x00a6, 0x00a7, 0x00a8, 0x00a9, 0x00aa, 0x00ab, 0x00ac, 0x00ad, 0x00ae, 0x00af,
++    0x00b0, 0x00b1, 0x00b2, 0x00b3, 0x00b4, 0x00b5, 0x00b6, 0x00b7, 0x00b8, 0x00b9, 0x00ba, 0x00bb,
++    0x00bc, 0x00bd, 0x00be, 0x00bf, 0x00c0, 0x00c1, 0x00c2, 0x00c3, 0x00c4, 0x00c5, 0x00c6, 0x00c7,
++    0x00c8, 0x00c9, 0x00ca, 0x00cb, 0x00cc, 0x00cd, 0x00ce, 0x00cf, 0x00d0, 0x00d1, 0x00d2, 0x00d3,
++    0x00d4, 0x00d5, 0x00d6, 0x00d7, 0x00d8, 0x00d9, 0x00da, 0x00db, 0x00dc, 0x00dd, 0x00de, 0x00df,
++    0x00e0, 0x00e1, 0x00e2, 0x00e3, 0x00e4, 0x00e5, 0x00e6, 0x00e7, 0x00e8, 0x00e9, 0x00ea, 0x00eb,
++    0x00ec, 0x00ed, 0x00ee, 0x00ef, 0x00f0, 0x00f1, 0x00f2, 0x00f3, 0x00f4, 0x00f5, 0x00f6, 0x00f7,
++    0x00f8, 0x00f9, 0x00fa, 0x00fb, 0x00fc, 0x00fd, 0x00fe, 0x00ff,
++};
++static const uint16_t cp437_hi[128] = {
++    0x00c7, 0x00fc, 0x00e9, 0x00e2, 0x00e4, 0x00e0, 0x00e5, 0x00e7, 0x00ea, 0x00eb, 0x00e8, 0x00ef,
++    0x00ee, 0x00ec, 0x00c4, 0x00c5, 0x00c9, 0x00e6, 0x00c6, 0x00f4, 0x00f6, 0x00f2, 0x00fb, 0x00f9,
++    0x00ff, 0x00d6, 0x00dc, 0x00a2, 0x00a3, 0x00a5, 0x20a7, 0x0192, 0x00e1, 0x00ed, 0x00f3, 0x00fa,
++    0x00f1, 0x00d1, 0x00aa, 0x00ba, 0x00bf, 0x2310, 0x00ac, 0x00bd, 0x00bc, 0x00a1, 0x00ab, 0x00bb,
++    0x2591, 0x2592, 0x2593, 0x2502, 0x2524, 0x2561, 0x2562, 0x2556, 0x2555, 0x2563, 0x2551, 0x2557,
++    0x255d, 0x255c, 0x255b, 0x2510, 0x2514, 0x2534, 0x252c, 0x251c, 0x2500, 0x253c, 0x255e, 0x255f,
++    0x255a, 0x2554, 0x2569, 0x2566, 0x2560, 0x2550, 0x256c, 0x2567, 0x2568, 0x2564, 0x2565, 0x2559,
++    0x2558, 0x2552, 0x2553, 0x256b, 0x256a, 0x2518, 0x250c, 0x2588, 0x2584, 0x258c, 0x2590, 0x2580,
++    0x03b1, 0x00df, 0x0393, 0x03c0, 0x03a3, 0x03c3, 0x00b5, 0x03c4, 0x03a6, 0x0398, 0x03a9, 0x03b4,
++    0x221e, 0x03c6, 0x03b5, 0x2229, 0x2261, 0x00b1, 0x2265, 0x2264, 0x2320, 0x2321, 0x00f7, 0x2248,
++    0x00b0, 0x2219, 0x00b7, 0x221a, 0x207f, 0x00b2, 0x25a0, 0x00a0,
++};
++static const uint16_t cp850_hi[128] = {
++    0x00c7, 0x00fc, 0x00e9, 0x00e2, 0x00e4, 0x00e0, 0x00e5, 0x00e7, 0x00ea, 0x00eb, 0x00e8, 0x00ef,
++    0x00ee, 0x00ec, 0x00c4, 0x00c5, 0x00c9, 0x00e6, 0x00c6, 0x00f4, 0x00f6, 0x00f2, 0x00fb, 0x00f9,
++    0x00ff, 0x00d6, 0x00dc, 0x00f8, 0x00a3, 0x00d8, 0x00d7, 0x0192, 0x00e1, 0x00ed, 0x00f3, 0x00fa,
++    0x00f1, 0x00d1, 0x00aa, 0x00ba, 0x00bf, 0x00ae, 0x00ac, 0x00bd, 0x00bc, 0x00a1, 0x00ab, 0x00bb,
++    0x2591, 0x2592, 0x2593, 0x2502, 0x2524, 0x00c1, 0x00c2, 0x00c0, 0x00a9, 0x2563, 0x2551, 0x2557,
++    0x255d, 0x00a2, 0x00a5, 0x2510, 0x2514, 0x2534, 0x252c, 0x251c, 0x2500, 0x253c, 0x00e3, 0x00c3,
++    0x255a, 0x2554, 0x2569, 0x2566, 0x2560, 0x2550, 0x256c, 0x00a4, 0x00f0, 0x00d0, 0x00ca, 0x00cb,
++    0x00c8, 0x0131, 0x00cd, 0x00ce, 0x00cf, 0x2518, 0x250c, 0x2588, 0x2584, 0x00a6, 0x00cc, 0x2580,
++    0x00d3, 0x00df, 0x00d4, 0x00d2, 0x00f5, 0x00d5, 0x00b5, 0x00fe, 0x00de, 0x00da, 0x00db, 0x00d9,
++    0x00fd, 0x00dd, 0x00af, 0x00b4, 0x00ad, 0x00b1, 0x2017, 0x00be, 0x00b6, 0x00a7, 0x00f7, 0x00b8,
++    0x00b0, 0x00a8, 0x00b7, 0x00b9, 0x00b3, 0x00b2, 0x25a0, 0x00a0,
++};
++static const uint16_t cp20127_hi[128] = {
++    0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007, 0x0008, 0x0009, 0x000a, 0x000b,
++    0x000c, 0x000d, 0x000e, 0x000f, 0x0010, 0x0011, 0x0012, 0x0013, 0x0014, 0x0015, 0x0016, 0x0017,
++    0x0018, 0x0019, 0x001a, 0x001b, 0x001c, 0x001d, 0x001e, 0x001f, 0x0020, 0x0021, 0x0022, 0x0023,
++    0x0024, 0x0025, 0x0026, 0x0027, 0x0028, 0x0029, 0x002a, 0x002b, 0x002c, 0x002d, 0x002e, 0x002f,
++    0x0030, 0x0031, 0x0032, 0x0033, 0x0034, 0x0035, 0x0036, 0x0037, 0x0038, 0x0039, 0x003a, 0x003b,
++    0x003c, 0x003d, 0x003e, 0x003f, 0x0040, 0x0041, 0x0042, 0x0043, 0x0044, 0x0045, 0x0046, 0x0047,
++    0x0048, 0x0049, 0x004a, 0x004b, 0x004c, 0x004d, 0x004e, 0x004f, 0x0050, 0x0051, 0x0052, 0x0053,
++    0x0054, 0x0055, 0x0056, 0x0057, 0x0058, 0x0059, 0x005a, 0x005b, 0x005c, 0x005d, 0x005e, 0x005f,
++    0x0060, 0x0061, 0x0062, 0x0063, 0x0064, 0x0065, 0x0066, 0x0067, 0x0068, 0x0069, 0x006a, 0x006b,
++    0x006c, 0x006d, 0x006e, 0x006f, 0x0070, 0x0071, 0x0072, 0x0073, 0x0074, 0x0075, 0x0076, 0x0077,
++    0x0078, 0x0079, 0x007a, 0x007b, 0x007c, 0x007d, 0x007e, 0x007f,
++};
+--- a/runtime/win32/kernel32.c
++++ b/runtime/win32/kernel32.c
+@@ -621,20 +621,10 @@
+ #endif
+ void text_query(const char *fn, uint32_t cp, uint32_t caller, uint32_t ret);
+ 
+-/* Windows-1252 bytes 0x80-0x9f */
+-static const uint16_t cp1252_hi[32] = {
+-    0x20ac, 0x0081, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039,
+-    0x0152, 0x008d, 0x017d, 0x008f, 0x0090, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
+-    0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0x009d, 0x017e, 0x0178};
+-
+-static uint16_t to_wide(uint8_t b) { return b >= 0x80 && b < 0xa0 ? cp1252_hi[b - 0x80] : b; }
+-static uint8_t to_narrow(uint16_t w)
+-{
+-    if (w < 0x80 || (w >= 0xa0 && w < 0x100)) return (uint8_t)w;
+-    for (int i = 0; i < 32; i++)
+-        if (cp1252_hi[i] == w) return 0x80 + i;
+-    return '?';
+-}
++/* (port/client/textpad) code pages: codepage.c (1252 as the ANSI code page, 437 OEM, 850, 20127, UTF-8; others refused) */
++#include "codepage.h"
++static uint16_t to_wide(uint8_t b) { return cp_ansi_to_wide(b); }
++static uint8_t to_narrow(uint16_t w) { return cp_wide_to_ansi(w); }
+ 
+ static uint32_t MultiByteToWideChar_impl(CPU *c);
+ API(KERNEL32, MultiByteToWideChar, 6)
+@@ -646,18 +636,11 @@
+ 
+ static uint32_t MultiByteToWideChar_impl(CPU *c)
+ {
+-    uint32_t src = ARG(2), dst = ARG(4), cap = ARG(5);
+-    int32_t n = (int32_t)ARG(3);
+-    if (!src || !n) { set_last_error(87); return 0; }   /* ERROR_INVALID_PARAMETER, as Windows (HT2 0x50b500) */
+-    if (n < 0) n = strlen(gptr(src)) + 1;
+-    if (!cap) return n;
+-    /* too small: Windows fills what fits, then fails with ERROR_INSUFFICIENT_BUFFER (a game
+-       passing strlen as the size gets its string without the terminator) */
+-    int m = (uint32_t)n > cap ? (int)cap : n;
+-    for (int i = 0; i < m; i++)
+-        W16(dst + 2 * i, to_wide(R8(src + i)));
+-    if (m < n) { set_last_error(122); return 0; }
+-    return n;
++    uint32_t src = ARG(2), dst = ARG(4), err;
++    int r = cp_mb_to_wide(ARG(0), ARG(1), src ? (const uint8_t *)gptr(src) : NULL, (int32_t)ARG(3),
++                          dst ? (uint8_t *)gptr(dst) : NULL, (int32_t)ARG(5), &err);
++    if (!r) set_last_error(err);
++    return (uint32_t)r;
+ }
+ 
+ static uint32_t WideCharToMultiByte_impl(CPU *c);
+@@ -670,17 +653,14 @@
+ 
+ static uint32_t WideCharToMultiByte_impl(CPU *c)
+ {
+-    uint32_t src = ARG(2), dst = ARG(4), cap = ARG(5);
+-    int32_t n = (int32_t)ARG(3);
+-    if (!src || !n) { set_last_error(87); return 0; }   /* ERROR_INVALID_PARAMETER, as Windows */
+-    if (n < 0) { n = 0; while (R16(src + 2 * n)) n++; n++; }
+-    if (ARG(7)) W32(ARG(7), 0);
+-    if (!cap) return n;
+-    int m = (uint32_t)n > cap ? (int)cap : n;        /* (as MultiByteToWideChar) */
+-    for (int i = 0; i < m; i++)
+-        W8(dst + i, to_narrow(R16(src + 2 * i)));
+-    if (m < n) { set_last_error(122); return 0; }
+-    return n;
++    uint32_t src = ARG(2), dst = ARG(4), err;
++    int used = 0;
++    int r = cp_wide_to_mb(ARG(0), ARG(1), src ? (const uint8_t *)gptr(src) : NULL, (int32_t)ARG(3),
++                          dst ? (uint8_t *)gptr(dst) : NULL, (int32_t)ARG(5),
++                          ARG(6) ? (const uint8_t *)gptr(ARG(6)) : NULL, ARG(7) ? &used : NULL, &err);
++    if (ARG(7) && (r || err == 122)) W32(ARG(7), (uint32_t)used);   /* (BOOL *lpUsedDefaultChar) */
++    if (!r) set_last_error(err);
++    return (uint32_t)r;
+ }
+ 
+ API(KERNEL32, GetACP, 0) { text_query("GetACP", 0, RETADDR, 1252); return 1252; }
+@@ -696,10 +676,9 @@
+ 
+ static uint32_t GetCPInfo_impl(CPU *c)
+ {
+-    uint32_t p = ARG(1);
+-    memset(gptr(p), 0, 20);
+-    W32(p, 1);
+-    W8(p + 4, '?');
++    uint8_t info[20];
++    if (!ARG(1) || !cp_info(ARG(0), info)) { set_last_error(87); return 0; }   /* ERROR_INVALID_PARAMETER */
++    memcpy(gptr(ARG(1)), info, 20);
+     return 1;
+ }
+ 
+--- a/runtime/win32/kernel32x.c
++++ b/runtime/win32/kernel32x.c
+@@ -596,17 +596,24 @@
+ #ifndef RETADDR
+ #define RETADDR R32(c->esp)   /* the caller's return address */
+ #endif
++#include "codepage.h"
+ void text_query(const char *fn, uint32_t cp, uint32_t caller, uint32_t ret);   /* (port/client/textpad, measurement) */
+ void text_call(const char *fn, uint32_t cp, uint32_t flags, uint32_t caller, uint32_t src, int32_t n, int wide,
+                uint32_t cap, uint32_t ret, uint32_t err);
+ API(KERNEL32, IsValidCodePage, 1)
+ {
+-    uint32_t r = ARG(0) == 1252 || ARG(0) == 437 || ARG(0) == 65001 || ARG(0) == 850;
++    /* (port/client/textpad) the code pages codepage.c implements; 0..3 are not code pages (FALSE, as Windows) */
++    uint32_t r = ARG(0) > 3 && cp_valid(ARG(0));
+     text_query("IsValidCodePage", ARG(0), RETADDR, r);
+     return r;
+ }
+ API(KERNEL32, IsDBCSLeadByte, 1) { text_query("IsDBCSLeadByte", ARG(0), RETADDR, 0); return 0; }
+-API(KERNEL32, IsDBCSLeadByteEx, 2) { return 0; }
++/* every implemented code page is single-byte or UTF-8 (which has no lead bytes in this sense) */
++API(KERNEL32, IsDBCSLeadByteEx, 2)
++{
++    if (!cp_valid(cp_resolve(ARG(0)))) set_last_error(87);   /* ERROR_INVALID_PARAMETER */
++    return 0;
++}
+ 
+ static const char *locale_info(uint32_t type)
+ {

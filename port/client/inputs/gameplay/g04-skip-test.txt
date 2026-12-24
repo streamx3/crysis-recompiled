@@ -1,0 +1,10 @@
+# g04: does the game's skip_cutscene action (Space) shorten the island intro? Space every 6 s, a picture after each.
+until_log 900 loading time
+wait 20
+loop 16
+key Space 150
+wait 5
+shot g04-%n-space
+endloop
+wait 30
+shot g04-%n-end

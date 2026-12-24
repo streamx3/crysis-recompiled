@@ -1,0 +1,137 @@
+# c02 (merged2): the combined run, second version (c01 + three timing/route fixes: the control window starts at key+162 s
+# and the looks come at about key+198 s, in free fall (c01 found control at key+187 s); the pitch is levelled on the beach before F5; the
+# move away walks backwards (S) and turns, as gameplay's g12 did, because c01's Shift+W ran into a rock and did not move).
+# c01: Program started WITHOUT a level on the command line. Main menu > SINGLE PLAYER >
+# NEW GAME > NORMAL (clicked) > START GAME; the intro video (Intro.sfd) with its sound; the level loads; PRESS ANY KEY
+# answered; the level intro to its end; player control; look around; free fall, splash, swim to the beach (gameplay
+# g09's timeline); quick save F5; move away; quick load F9; the pause menu; BACK TO MENU, YES; main menu QUIT, YES.
+# Coordinates: back-buffer pixels of the 1280x800 window (input, sound2, gameplay and x01 positions). Weston pictures
+# every SHOT_EVERY s come from the runner; no back-buffer picture while the video plays (sound2: a back-buffer picture
+# holds the game's thread about 0.5 s, which makes the CRI player repeat 0.5 s of its sound).
+until_frames 400
+wait 3
+shot c02-%n-main-menu
+move 230 290
+frames 3
+click
+wait 3
+move 350 382
+frames 3
+click
+wait 4
+move 598 400
+frames 3
+click
+wait 2
+shot c02-%n-difficulty-normal
+move 560 578
+wait 1
+frames 3
+log START GAME click
+click
+# the intro video: weston pictures only
+until_log 420 loading time
+wait 8
+shot c02-%n-press-any-key
+log answering PRESS ANY KEY
+key Return 150
+wait 5
+shot c02-%n-key-plus-5
+wait 15
+shot c02-%n-key-plus-20
+wait 20
+shot c02-%n-key-plus-40
+loop 14
+wait 3
+shot c02-%n-caption-window
+endloop
+loop 4
+wait 20
+shot c02-%n-intro
+endloop
+loop 9
+wait 4
+shot c02-%n-control-window
+endloop
+# player control (about 200-215 s after the load): look around in free fall
+log look around
+look 400 0 10 15
+wait 1
+shot c02-%n-look-right
+look -800 0 10 15
+wait 1
+shot c02-%n-look-left
+look 400 0 10 15
+look 0 150 10 15
+wait 1
+shot c02-%n-look-down
+look 0 -150 10 15
+loop 3
+wait 10
+shot c02-%n-fall
+endloop
+# swim to the beach (g09: W 60 s, then Shift+W 32 s)
+log move: swim to the beach
+press W
+loop 6
+wait 10
+shot c02-%n-swim
+endloop
+release W
+press Shift
+press W
+loop 4
+wait 8
+shot c02-%n-swim-sprint
+endloop
+release W
+release Shift
+wait 3
+shot c02-%n-beach
+look 0 300 10 15
+wait 1
+shot c02-%n-beach-level
+log quick save F5
+key F5 150
+wait 4
+shot c02-%n-after-f5
+log move away
+hold S 4000
+look 600 0 10 15
+wait 1
+shot c02-%n-moved-away
+log quick load F9
+key F9 150
+wait 2
+shot c02-%n-f9-2s
+wait 8
+shot c02-%n-f9-10s
+log pause menu
+key Escape
+wait 3
+shot c02-%n-pause-menu
+move 180 660
+wait 1
+frames 3
+shot c02-%n-hover-back-to-menu
+click
+wait 3
+shot c02-%n-leave-dialog
+move 518 437
+wait 1
+frames 3
+log YES: leave the game
+click
+wait 20
+shot c02-%n-main-menu-again
+move 230 665
+wait 1
+frames 3
+click
+wait 3
+shot c02-%n-quit-dialog
+move 518 437
+wait 1
+frames 3
+log clicking YES (quit) now
+click

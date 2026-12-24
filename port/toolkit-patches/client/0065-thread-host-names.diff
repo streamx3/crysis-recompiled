@@ -1,0 +1,24 @@
+runtime sync.c: a program thread's host thread is named g<index>:<start address>, so per-thread CPU use can be read from /proc (FMOD's mixer thread); a name changes nothing else
+--- a/runtime/win32/sync.c
++++ b/runtime/win32/sync.c
+@@ -6,6 +6,7 @@
+ #include <pthread.h>
+ #include <sched.h>
+ #include <signal.h>
++#include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include <time.h>
+@@ -658,6 +659,12 @@
+     set_current_cpu(t->cpu);
+     fpu_activate(t->cpu);
+     dlls_thread_notify(t->cpu, 2);      /* DLL_THREAD_ATTACH (the translated C runtimes' per-thread data) */
++    {   /* the host thread's name: g<guest thread index>:<start address>, so host tools (/proc/<pid>/task/<tid>/comm,
++           top -H) can tell which program thread uses the CPU; a name changes nothing else */
++        char nm[16];
++        snprintf(nm, sizeof nm, "g%d:%08x", t->cpu->thread_index, t->start);
++        pthread_setname_np(pthread_self(), nm);
++    }
+     LOG(LOG_THREAD, "thread %d starts at %08x(%08x)", t->cpu->thread_index, t->start, t->param);
+     uint32_t r = guest_call(t->cpu, t->start, 1, t->param);
+     thread_ends(t->cpu, t, r, 1);

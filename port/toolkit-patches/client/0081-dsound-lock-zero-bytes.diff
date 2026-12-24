@@ -1,0 +1,15 @@
+dsound.c: IDirectSoundBuffer::Lock of 0 bytes succeeds with empty regions (CryRenderD3D9's CRI video player asks for it several times a frame)
+--- a/runtime/win32/dsound.c
++++ b/runtime/win32/dsound.c
+@@ -1727,7 +1727,10 @@
+     }
+     if (fl & DSBLOCK_ENTIREBUFFER)
+         n = b->bytes;
+-    if (off >= b->bytes || n > b->bytes || !n) {
++    /* a lock of 0 bytes succeeds with empty regions: CryRenderD3D9's CRI video player asks for one several times
++       a frame whenever it has nothing to write, and it was written for Windows. (Wine's Lock has no zero check
++       either, as remembered from its source; not measured on Windows here.) */
++    if (off >= b->bytes || n > b->bytes) {
+         LOG(LOG_SOUND, "IDirectSoundBuffer::Lock(%s, offset %u, %u bytes, flags %x): out of range "
+             "(buffer %u bytes)", BUFNAME(b), off, n, fl, b->bytes);
+         return DSERR_INVALIDPARAM;

@@ -1,0 +1,21 @@
+Reason: with antialiasing off (the default) the bridge kept the reference GetDepthStencilSurface gave it on the device's own depth buffer, for ever: the program's last Release of its device returned 1 instead of 0, DXVK never destroyed the device, IDirect3D9 kept one reference per device made, and a second CreateDevice on the same window ended the Wayland connection ("Surface already has a tearing controller"). The reference is now given back at once when antialiasing is off.
+Applies to: runtime/d3d9/d3d9_msaa.c of the toolkit as in port/server/toolkit (0.2.65 + our fixes). Tested: runs/offscreen and runs/weston (before), runs/offscreen-fixed and runs/weston-fixed (after). Not covered: antialiasing 2x/4x/8x still keeps the reference (and stale pointers of a released device): to do if the port ever uses that option.
+--- a/runtime/d3d9/d3d9_msaa.c
++++ b/runtime/d3d9/d3d9_msaa.c
+@@ -50,7 +50,15 @@
+     overlay = 0;
+     if (((HRESULT (*)(void *, void **))VT(dev)[40])(dev, &o) >= 0 && o) {
+         dev_ds = o;
+-        want_ds = o;                            /* (the reference Get gave) */
++        if (level) {
++            want_ds = o;                        /* (the reference Get gave) */
++        } else {
++            /* antialiasing off: nothing here uses the surface, and the reference kept the device
++               alive for ever (the game's last Release of its device returned 1, DXVK never
++               destroyed it, and IDirect3D9 kept one reference per device made) */
++            want_ds = NULL;
++            REL(o);
++        }
+     }
+     o = NULL;
+     if (((HRESULT (*)(void *, UINT, UINT, D3DBACKBUFFER_TYPE, void **))VT(dev)[18])(dev, 0, 0, D3DBACKBUFFER_TYPE_MONO, &o) >= 0 && o) {

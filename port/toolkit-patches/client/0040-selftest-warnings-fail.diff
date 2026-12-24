@@ -1,0 +1,34 @@
+self-test: a run in which the translator left an instruction untranslated fails (exit status 1) even when every case matches: the cases for ud2 (diff 03) and 3DNow! (diff 04) never run their instruction, so they matched on a translator without those diffs
+--- a/tests/selftest/run.py
++++ b/tests/selftest/run.py
+@@ -6,7 +6,8 @@
+ translator/recomp.py, builds the translated C with the CPU core (runtime/cpu) and harness.c, then
+ runs every case on N random inputs both ways and compares registers, the flags the cases store,
+ scratch memory and the stack. Needs gcc, binutils and Python with capstone and unicorn (set
+-PYTHON to use another interpreter for the translator). Exit status 0 = every case matched.
++PYTHON to use another interpreter for the translator). Exit status 0 = every case matched and the
++translator left no instruction untranslated.
+ 
+ pcrecomp_cases.s / .json are pcrecomp's lifter cases (MIT; made by import_pcrecomp.py): each runs
+ once, from its own fixed registers and memory, compared the same way.
+@@ -112,6 +113,7 @@
+     warns = open(os.path.join(gen, 'warnings.txt')).read().strip()
+     if warns:
+         print('translator warnings:\n' + warns)
++    translate.warnings = len(warns.splitlines())    # (main: an instruction left untranslated fails the run)
+     return gen
+ 
+ 
+@@ -319,7 +321,11 @@
+     if pcases:
+         pc = [n for n, m in clist if n in pcases]
+         print('%d of %d pcrecomp cases matched (their fixed inputs)' % (len([n for n in pc if n not in failed]), len(pc)))
+-    sys.exit(1 if failed else 0)
++    if translate.warnings:
++        # a case whose untranslated instruction is never reached matches all the same (the stop is not run):
++        # without this a case for "this instruction now translates" passes on a translator that cannot do it
++        print('%d translator warnings (instructions left untranslated): the run fails' % translate.warnings)
++    sys.exit(1 if failed or translate.warnings else 0)
+ 
+ 
+ if __name__ == '__main__':

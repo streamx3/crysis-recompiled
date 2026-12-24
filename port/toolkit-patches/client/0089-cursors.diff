@@ -1,0 +1,342 @@
+Cursors as Windows: LoadCursor loads the image (or a system cursor), SetCursor/ShowCursor/the class cursor drive SDL's pointer; WM_SETCURSOR is sent as a mouse message is taken.
+--- a/runtime/win32/user32.c
++++ b/runtime/win32/user32.c
+@@ -103,7 +103,8 @@
+     k->atom = atom_add(k->name);
+     k->style = style; k->proc = proc; k->clsextra = clsextra; k->wndextra = wndextra; k->hinst = hinst;
+     k->icon = icon; k->cursor = cursor; k->brush = brush; k->menuname = menuname; k->iconsm = iconsm;
+-    LOG(LOG_WIN, "RegisterClass(\"%s\", proc=%08x, style=%x, extra %u) -> %x", k->name, proc, style, wndextra, k->atom);
++    LOG(LOG_WIN, "RegisterClass(\"%s\", proc=%08x, style=%x, extra %u, cursor %x) -> %x", k->name, proc, style, wndextra,
++        cursor, k->atom);
+     return k->atom;
+ }
+ 
+@@ -1444,11 +1445,23 @@
+ /* The port's work at each PeekMessage (a movie player's next frame due), if it has any. */
+ __attribute__((weak)) void port_peek_hook(void) {}
+ 
++/* (port/client/textpad) Windows sends WM_SETCURSOR (the window, HTCLIENT | the mouse message << 16) to the
++   window under the pointer as it takes a mouse message from the input queue, before the program sees the mouse
++   message: the window procedure (or DefWindowProc: the class cursor) sets the pointer's shape there. The game's
++   window is the only one under the pointer here and the pointer is always over its client area. */
++static void mouse_setcursor(CPU *c, uint32_t m)
++{
++    uint32_t msg = R32(m + 4), hwnd = R32(m);
++    if (msg >= 0x0200 && msg <= 0x020d && hwnd && win_of(hwnd))
++        sendmsg(c, hwnd, WM_SETCURSOR, hwnd, (msg << 16) | 1u);
++}
++
+ API(USER32, PeekMessageA, 5)
+ {
+     port_peek_hook();
+     host_pump();
+     uint32_t r = next_message(ARG(0), ARG(1), ARG(2), ARG(3), ARG(4) & 1);
++    if (r && (ARG(4) & 1)) mouse_setcursor(c, ARG(0));
+ #ifndef PORT_TEST_PEEK_YIELD   /* (port.h 0 or 1; on with scheduler 2 unless the port says otherwise) */
+ #if defined(PORT_TEST_SCHEDULER) && PORT_TEST_SCHEDULER == 2
+ #define PORT_TEST_PEEK_YIELD 1
+@@ -1495,8 +1508,10 @@
+ {
+     for (;;) {
+         host_pump();
+-        if (next_message(ARG(0), ARG(1), ARG(2), ARG(3), 1))
++        if (next_message(ARG(0), ARG(1), ARG(2), ARG(3), 1)) {
++            mouse_setcursor(c, ARG(0));
+             return R32(ARG(0) + 4) != WM_QUIT;
++        }
+         frame_presented_idle();
+         wait_a_little();
+     }
+@@ -1723,7 +1738,16 @@
+     case WM_NCHITTEST: return 1;                            /* HTCLIENT */
+     case WM_MOUSEACTIVATE: return 1;                        /* MA_ACTIVATE */
+     case WM_NCACTIVATE: return 1;
+-    case WM_SETCURSOR: return 0;
++    case WM_SETCURSOR: {
++        /* (port/client/textpad) as Windows: in the client area (HTCLIENT) the class's cursor becomes the pointer's
++           shape, and TRUE says it was set; elsewhere, or with no class cursor, FALSE */
++        extern void cursor_set_class(uint32_t h);
++        if ((lp & 0xffff) == 1 && w && w->cls && w->cls->cursor) {
++            cursor_set_class(w->cls->cursor);
++            return 1;
++        }
++        return 0;
++    }
+     case 0x0011: return 1;                                  /* WM_QUERYENDSESSION */
+     case 0x0013: return 1;                                  /* WM_QUERYOPEN */
+     case 0x007f: return 0;                                  /* WM_GETICON */
+--- a/runtime/win32/user32x.c
++++ b/runtime/win32/user32x.c
+@@ -328,15 +328,163 @@
+ 
+ /* ------------------------------------------------------------------ cursor, icons, bitmaps */
+ static int cursor_count;
+-/* SIMPLIFIED: icons and cursors are handles that name the resource id only (nothing is loaded or drawn) */
++/* SIMPLIFIED: icons are handles that name the resource id only (nothing is loaded or drawn) */
+ API(USER32, LoadIconA, 2) { return 0x00011000u + (ARG(1) & 0xffff); }
+-API(USER32, LoadCursorA, 2) { return 0x00012000u + (ARG(1) & 0xffff); }
+ API(USER32, LoadIconW, 2) { return 0x00011000u + (ARG(1) & 0xffff); }
+-API(USER32, LoadCursorW, 2) { return 0x00012000u + (ARG(1) & 0xffff); }
+ API(USER32, DestroyIcon, 1) { return 1; }
+-API(USER32, DestroyCursor, 1) { return 1; }
+ API(USER32, DrawIcon, 4) { return 1; }
+-API(USER32, SetCursor, 1) { LOG(LOG_WIN, "SetCursor(%x)", ARG(0)); return 0; }
++
++/* (port/client/textpad) CURSORS, as Windows: LoadCursor loads the image (a module's RT_GROUP_CURSOR / RT_CURSOR
++   resources, or a system cursor for a NULL module: IDC_ARROW ...), SetCursor makes it the pointer's shape and
++   answers the previous one (NULL: no pointer), ShowCursor keeps the display counter (shown while >= 0). The host
++   side (win.c) shows the shape with SDL: the image as an SDL colour cursor with its hot spot, a system cursor as
++   SDL's own, hidden when the counter is below 0 or the shape is NULL. The handle is 0x00012000 + 1 + an index;
++   loading the same (module, name) twice gives the same handle (Windows' shared cursors). */
++#define CUR_BASE 0x00012000u
++#define MAXCUR 64
++typedef struct { uint32_t module, id; int sys; } CurDef;
++static CurDef curs[MAXCUR];
++static int ncurs;
++static uint32_t cur_now;                /* SetCursor's shape: 0 none (the program has not set one yet: the class's) */
++static pthread_mutex_t cur_lock = PTHREAD_MUTEX_INITIALIZER;
++extern void host_cursor_define(int index, int sys, const uint32_t *argb, int w, int h, int hx, int hy) __attribute__((weak));
++extern void host_cursor_set(int index) __attribute__((weak));   /* -1: no pointer */
++uint32_t resource_entry(uint32_t base, uint32_t type, uint32_t name, int lang);
++
++/* a Windows system cursor id -> the host's kind (win.c maps it to SDL_SystemCursor) */
++static int sys_kind(uint32_t id)
++{
++    static const uint32_t ids[] = {32512, 32513, 32514, 32515, 32516, 32642, 32643, 32644, 32645, 32646, 32648,
++                                   32649, 32650, 32651};
++    for (unsigned i = 0; i < sizeof ids / sizeof *ids; i++)
++        if (ids[i] == id) return (int)i;
++    return -1;
++}
++
++/* RT_CURSOR data (hot spot x, y, then a DIB: BITMAPINFOHEADER, colour table, XOR bits, AND bits, height doubled)
++   -> 32-bit ARGB, top row first; 0 if the format is not one Windows' cursors use */
++static int cursor_decode(uint32_t data, uint32_t size, uint32_t **argb, int *w, int *h, int *hx, int *hy)
++{
++    if (size < 4 + 40) return 0;
++    *hx = R16(data); *hy = R16(data + 2);
++    uint32_t bih = data + 4;
++    int bw = (int32_t)R32(bih + 4), bh = (int32_t)R32(bih + 8) / 2, bpp = R16(bih + 14);
++    uint32_t ncol = R32(bih + 32), hsz = R32(bih);
++    if (bw <= 0 || bh <= 0 || bw > 256 || bh > 256 || (bpp != 1 && bpp != 4 && bpp != 8 && bpp != 24 && bpp != 32)) return 0;
++    if (!ncol && bpp <= 8) ncol = 1u << bpp;
++    if (bpp > 8) ncol = 0;
++    uint32_t pal = bih + hsz, xorb = pal + 4 * ncol;
++    uint32_t xstride = (uint32_t)((bw * bpp + 31) / 32 * 4), astride = (uint32_t)((bw + 31) / 32 * 4);
++    uint32_t andb = xorb + xstride * (uint32_t)bh;
++    if (andb + astride * (uint32_t)bh > data + size) return 0;
++    uint32_t *o = malloc((size_t)bw * bh * 4);
++    int any_alpha = 0, inverted = 0;
++    for (int y = 0; y < bh; y++) {
++        uint32_t xr = xorb + xstride * (uint32_t)(bh - 1 - y), ar = andb + astride * (uint32_t)(bh - 1 - y);
++        for (int x = 0; x < bw; x++) {
++            int andbit = R8(ar + (uint32_t)x / 8) >> (7 - x % 8) & 1;
++            uint32_t rgb, a = andbit ? 0 : 0xff;
++            if (bpp == 32) { uint32_t v = R32(xr + 4u * (uint32_t)x); rgb = v & 0xffffff; if (v >> 24) any_alpha = 1; a = v >> 24 ? v >> 24 : a; }
++            else if (bpp == 24) rgb = R8(xr + 3u * x) | R8(xr + 3u * x + 1) << 8 | (uint32_t)R8(xr + 3u * x + 2) << 16;
++            else {
++                uint32_t idx = bpp == 8 ? R8(xr + (uint32_t)x) : bpp == 4 ? (uint32_t)(R8(xr + (uint32_t)x / 2) >> (x % 2 ? 0 : 4) & 15)
++                                                               : (uint32_t)(R8(xr + (uint32_t)x / 8) >> (7 - x % 8) & 1);
++                rgb = idx < ncol ? R32(pal + 4 * idx) & 0xffffff : 0;
++            }
++            if (andbit && rgb && bpp != 32) { inverted = 1; a = 0xff; rgb = 0; }   /* (screen inversion: black here) */
++            o[y * bw + x] = a << 24 | rgb;
++        }
++    }
++    (void)any_alpha;
++    if (inverted) LOG(LOG_ALWAYS, "SIMPLIFIED: a cursor's inverting pixels are drawn black (SDL cannot invert the screen)");
++    *argb = o; *w = bw; *h = bh;
++    return 1;
++}
++
++static uint32_t load_cursor(CPU *c, uint32_t mod, uint32_t name)
++{
++    pthread_mutex_lock(&cur_lock);
++    for (int i = 0; i < ncurs; i++)
++        if (curs[i].module == mod && curs[i].id == name) { pthread_mutex_unlock(&cur_lock); return CUR_BASE + 1 + (uint32_t)i; }
++    pthread_mutex_unlock(&cur_lock);
++    int sys = -1, w = 0, h = 0, hx = 0, hy = 0;
++    uint32_t *argb = NULL;
++    if (!mod) {
++        sys = name < 0x10000 ? sys_kind(name) : -1;
++        if (sys < 0) { set_last_error(1813); return 0; }   /* ERROR_RESOURCE_TYPE_NOT_FOUND */
++    } else {
++        uint32_t g = module_at(mod) ? resource_entry(mod, 12, name, -1) : 0;   /* RT_GROUP_CURSOR */
++        if (!g) { set_last_error(1814); return 0; }                             /* ERROR_RESOURCE_NAME_NOT_FOUND */
++        uint32_t gd = mod + R32(g), n = R16(gd + 4), best = 0, bestd = 0xffffffffu;
++        for (uint32_t i = 0; i < n; i++) {        /* CURSORDIRENTRY: width, height*2, planes, bpp, bytes, id (14 bytes) */
++            uint32_t e = gd + 6 + 14 * i, ew = R16(e), d = ew > 32 ? ew - 32 : 32 - ew;
++            if (d < bestd) { bestd = d; best = R16(e + 12); }
++        }
++        uint32_t r = n ? resource_entry(mod, 1, best, -1) : 0;                 /* RT_CURSOR */
++        if (!r || !cursor_decode(mod + R32(r), R32(r + 4), &argb, &w, &h, &hx, &hy)) {
++            LOG(LOG_ALWAYS, "LoadCursor(%x, %x): a cursor resource in a format not read here", mod, name);
++            set_last_error(1814);
++            return 0;
++        }
++    }
++    pthread_mutex_lock(&cur_lock);
++    int i = ncurs < MAXCUR ? ncurs++ : -1;
++    if (i >= 0) curs[i] = (CurDef){mod, name, sys};
++    pthread_mutex_unlock(&cur_lock);
++    if (i < 0) { free(argb); set_last_error(8); return 0; }
++    if (host_cursor_define) host_cursor_define(i, sys, argb, w, h, hx, hy);
++    LOG(LOG_WIN, "LoadCursor(%x, %x) from %08x -> %x: %s %dx%d, hot spot %d,%d", mod, name, R32(c->esp), CUR_BASE + 1 + i,
++        sys >= 0 ? "system cursor" : "image", w, h, hx, hy);
++    free(argb);
++    return CUR_BASE + 1 + (uint32_t)i;
++}
++
++API(USER32, LoadCursorA, 2) { return load_cursor(c, ARG(0), ARG(1)); }
++API(USER32, LoadCursorW, 2)
++{
++    if (ARG(1) >= 0x10000) {                 /* a name: as the A form's "#123" or text (resource_entry reads narrow names) */
++        char b[96];
++        uint32_t s = gstrdup(gwstr(ARG(1), b, sizeof b));
++        uint32_t r = load_cursor(c, ARG(0), s);
++        gfree(s);
++        return r;
++    }
++    return load_cursor(c, ARG(0), ARG(1));
++}
++API(USER32, DestroyCursor, 1) { return 1; }   /* (shared cursors: Windows keeps them too) */
++
++static void cursor_apply(uint32_t h)
++{
++    if (host_cursor_set) host_cursor_set(h > CUR_BASE && h <= CUR_BASE + (uint32_t)ncurs ? (int)(h - CUR_BASE - 1) : -1);
++}
++
++API(USER32, SetCursor, 1)
++{
++    uint32_t h = ARG(0);
++    if (h && !(h > CUR_BASE && h <= CUR_BASE + (uint32_t)ncurs)) {
++        LOG(LOG_WIN, "SetCursor(%x): not a cursor handle", h);
++        set_last_error(6);
++        return 0;
++    }
++    pthread_mutex_lock(&cur_lock);
++    uint32_t prev = cur_now;
++    cur_now = h;
++    pthread_mutex_unlock(&cur_lock);
++    LOG(LOG_WIN, "SetCursor(%x) from %08x -> %x", h, R32(c->esp), prev);
++    cursor_apply(h);
++    return prev;
++}
++API(USER32, GetCursor, 0) { return cur_now; }
++/* the class cursor (DefWindowProc's WM_SETCURSOR in the client area, user32.c) */
++void cursor_set_class(uint32_t h)
++{
++    if (!h || h == cur_now) return;
++    pthread_mutex_lock(&cur_lock);
++    cur_now = h;
++    pthread_mutex_unlock(&cur_lock);
++    LOG(LOG_WIN, "class cursor %x set (WM_SETCURSOR in the client area)", h);
++    cursor_apply(h);
++}
+ API(USER32, ShowCursor, 1)
+ {
+     cursor_count += ARG(0) ? 1 : -1;
+--- a/runtime/win32/win.c
++++ b/runtime/win32/win.c
+@@ -738,11 +738,90 @@
+     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+ }
+ 
+-void host_cursor_visible(int visible)
++/* (port/client/textpad) the pointer's shape and visibility, as user32x.c's SetCursor / ShowCursor / the class
++   cursor say: shown while ShowCursor's counter is >= 0 and the shape is not NULL; the shape is the program's
++   cursor image (an SDL colour cursor with its hot spot) or the SDL system cursor for a Windows one. Before the
++   program sets a shape SDL's default (the desktop's arrow) is kept, as Windows shows the class cursor, which for
++   a NULL class cursor is whatever the pointer was. SDL's cursor calls belong to SDL's thread: from another the
++   request waits for host_pump. */
++#define HOST_MAXCUR 64
++static struct { int sys, w, h, hx, hy; uint32_t *argb; SDL_Cursor *made; } hcur[HOST_MAXCUR];
++static pthread_mutex_t hcur_lock = PTHREAD_MUTEX_INITIALIZER;
++static int cur_want = -2;              /* -2 not set yet (SDL's default), -1 none, else an index */
++static int cur_shown = 1, cur_pending;
++static void cursor_apply_now(void)
++{
++    pthread_mutex_lock(&hcur_lock);
++    int want = cur_want, shown = cur_shown;
++    cur_pending = 0;
++    SDL_Cursor *sc = NULL;
++    if (want >= 0 && want < HOST_MAXCUR) {
++        if (!hcur[want].made) {
++            if (hcur[want].sys >= 0) {
++                static const SDL_SystemCursor map[] = {SDL_SYSTEM_CURSOR_DEFAULT, SDL_SYSTEM_CURSOR_TEXT, SDL_SYSTEM_CURSOR_WAIT,
++                    SDL_SYSTEM_CURSOR_CROSSHAIR, SDL_SYSTEM_CURSOR_DEFAULT, SDL_SYSTEM_CURSOR_NWSE_RESIZE,
++                    SDL_SYSTEM_CURSOR_NESW_RESIZE, SDL_SYSTEM_CURSOR_EW_RESIZE, SDL_SYSTEM_CURSOR_NS_RESIZE,
++                    SDL_SYSTEM_CURSOR_MOVE, SDL_SYSTEM_CURSOR_NOT_ALLOWED, SDL_SYSTEM_CURSOR_POINTER,
++                    SDL_SYSTEM_CURSOR_PROGRESS, SDL_SYSTEM_CURSOR_DEFAULT};   /* (IDC_UPARROW, IDC_HELP: the arrow) */
++                hcur[want].made = SDL_CreateSystemCursor(map[hcur[want].sys]);
++            } else if (hcur[want].argb) {
++                SDL_Surface *sf = SDL_CreateSurfaceFrom(hcur[want].w, hcur[want].h, SDL_PIXELFORMAT_ARGB8888, hcur[want].argb,
++                                                        hcur[want].w * 4);
++                if (sf) {
++                    hcur[want].made = SDL_CreateColorCursor(sf, hcur[want].hx, hcur[want].hy);
++                    if (LOGON(LOG_WIN)) {        /* the image, for the record */
++                        char path[1200];
++                        snprintf(path, sizeof path, "%s/cursor-%d.bmp", user_dir, want);
++                        SDL_SaveBMP(sf, path);
++                    }
++                    SDL_DestroySurface(sf);
++                }
++            }
++            LOG(LOG_WIN, "pointer: cursor %d made for SDL%s%s", want, hcur[want].made ? "" : ": ",
++                hcur[want].made ? "" : SDL_GetError());
++        }
++        sc = hcur[want].made;
++    }
++    pthread_mutex_unlock(&hcur_lock);
++    if (sc) SDL_SetCursor(sc);
++    if (want == -2) sc = SDL_GetDefaultCursor();
++    if (shown && (sc || want == -2)) SDL_ShowCursor();
++    else SDL_HideCursor();
++    LOG(LOG_WIN, "pointer: shape %d (%s), %s", want, want == -2 ? "SDL's default" : want == -1 ? "none" : "the program's",
++        SDL_CursorVisible() ? "shown" : "hidden");
++}
++static void cursor_request(void)
+ {
+     if (!sdl_ok) return;
+-    if (visible) SDL_ShowCursor();
+-    else SDL_HideCursor();
++    __atomic_store_n(&cur_pending, 1, __ATOMIC_RELEASE);
++    if (pthread_equal(pthread_self(), sdl_thread)) cursor_apply_now();
++}
++void host_cursor_define(int index, int sys, const uint32_t *argb, int w, int h, int hx, int hy)
++{
++    if (index < 0 || index >= HOST_MAXCUR) return;
++    pthread_mutex_lock(&hcur_lock);
++    hcur[index].sys = sys; hcur[index].w = w; hcur[index].h = h; hcur[index].hx = hx; hcur[index].hy = hy;
++    hcur[index].argb = NULL;
++    if (argb && w > 0 && h > 0) {
++        hcur[index].argb = malloc((size_t)w * h * 4);
++        memcpy(hcur[index].argb, argb, (size_t)w * h * 4);
++    }
++    pthread_mutex_unlock(&hcur_lock);
++}
++void host_cursor_set(int index)
++{
++    pthread_mutex_lock(&hcur_lock);
++    int same = cur_want == index;
++    cur_want = index;
++    pthread_mutex_unlock(&hcur_lock);
++    if (!same) cursor_request();
++}
++void host_cursor_visible(int visible)
++{
++    pthread_mutex_lock(&hcur_lock);
++    cur_shown = visible != 0;
++    pthread_mutex_unlock(&hcur_lock);
++    cursor_request();
+ }
+ 
+ void host_message_box(const char *caption, const char *text)
+@@ -909,6 +988,7 @@
+     int fsp = __atomic_exchange_n(&fs_pending, -1, __ATOMIC_ACQ_REL);
+     if (fsp >= 0) fullscreen_apply(fsp);
+     if (__atomic_load_n(&clip_pending, __ATOMIC_ACQUIRE)) clip_apply();
++    if (__atomic_load_n(&cur_pending, __ATOMIC_ACQUIRE)) cursor_apply_now();
+     if (window && __atomic_load_n(&size_pending, __ATOMIC_ACQUIRE) > 0 && !fullscreen) {
+         SDL_WindowFlags fl = SDL_GetWindowFlags(window);
+         if (!(fl & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN))) {

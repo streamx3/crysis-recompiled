@@ -1,0 +1,217 @@
+runtime: crt_onexit.c, a translated C runtime DLL's __dllonexit with Microsoft's growth rule (capacity by _msize, grow by min(size,512), else by 4), attached by a build-config HOOKS entry 'crt_dllonexit'
+--- a/runtime/win32/crt_onexit.c
++++ b/runtime/win32/crt_onexit.c
+@@ -0,0 +1,213 @@
++/* crt_onexit.c: a translated C runtime DLL's __dllonexit with the growth rule of Microsoft's own runtime (port/client/exitfix).
++
++   What it is for. A DLL built with Visual C++ 2005 keeps its own atexit table: at DLL_PROCESS_ATTACH its start-up code
++   takes a block of 32 entries from the C runtime DLL (_malloc_crt) and keeps the table's start and end (encoded); its
++   _onexit hands both to the runtime DLL's __dllonexit, which appends the function and gives the (maybe new) start and end
++   back. At DLL_PROCESS_DETACH the same start-up code walks the table from the end to the start, calling each function,
++   and it reads the start and the end ONCE, before the walk. Microsoft's runtime grows such a table in large steps, so a
++   registration made while the table is walked (a function-local static first built inside a destructor) almost always
++   lands in the room the block already has: the block does not move, the walk goes on in valid memory, and the new
++   entry, past the end the walk read, is not called. Wine's msvcrt family grows the table by exactly one entry on every
++   call, so that registration moves the block; the walk then reads the freed old block (Crysis: CrySystem's detach,
++   port/client/level REPORT section 6).
++
++   The rule implemented here (written from the description in the task, not from anyone's source text):
++   - the table's capacity is the size of its allocation, in entries: the bytes the heap block holding it gives from the
++     table's start to the block's end (see usable_from below: Wine's own _msize is NOT used, because it over-reports
++     blocks of Wine msvcrt's small-block heap, and believing it wrote entries past the block's end: a heap corruption
++     at start-up, MEASURED in the first client run with _msize, port/client/exitfix REPORT);
++   - a registration while there is room writes the entry at the end and moves nothing;
++   - when the table is full it grows by its current number of entries, at most 512 at a time, through the runtime
++     DLL's own realloc; if that fails, by 4 entries; if that fails too, the registration fails (NULL) and the table is
++     left as it was;
++   - the block stays a block of that runtime DLL's heap (the DLL frees it itself at detach, with that DLL's free).
++   Argument checks are Wine's (start and end pointers, and the start and end they hold, must not be NULL; the end must
++   not lie below the start): the result is NULL then, as Wine's. No lock is taken here: the callers (the VC8 start-up
++   code's _onexit) hold the runtime's exit lock around the call, as they do around Wine's function. A table full when a
++   registration comes during the walk still grows, and the block may then move: Microsoft's rule does the same.
++
++   How it is attached: the build config names the translated function, HOOKS = {<address of the runtime DLL's
++   __dllonexit export>: 'crt_dllonexit'}. The translator gives that one function an entry hook; this file fills the hook
++   (a constructor, only when the build has it: a weak reference). Nothing else changes; a build without the HOOKS entry
++   links and runs as before. The first call finds the translated module whose __dllonexit export is the hooked
++   function and takes realloc from the same module's exports. */
++#include <string.h>
++#include "runtime.h"
++
++extern int (*hook_crt_dllonexit)(CPU *c) __attribute__((weak));
++extern int exit_trace_on(void) __attribute__((weak));   /* (kernel32.c, client builds: <PORT>_EXIT_TRACE) */
++void runtime_at_exit(void (*fn)(void));   /* (main.c) */
++
++static uint32_t crt_realloc, crt_entry;
++static int crt_found = -1;              /* -1: not looked up yet; 0: none; 1: found */
++static pthread_mutex_t crt_once = PTHREAD_MUTEX_INITIALIZER;
++static uint32_t n_calls, n_grow, n_moved, n_fallback, n_failed;
++static void crt_onexit_counts(void);
++
++/* a module's export by name, read from its export directory in program memory (0: none) */
++static uint32_t pe_export(uint32_t base, const char *name)
++{
++    if (R16(base) != 0x5a4d)
++        return 0;
++    uint32_t nt = base + R32(base + 0x3c);
++    if (R32(nt) != 0x4550)
++        return 0;
++    uint32_t dir = R32(nt + 0x78), dsz = R32(nt + 0x7c);
++    if (!dir || !dsz)
++        return 0;
++    uint32_t ed = base + dir, nn = R32(ed + 0x18);
++    uint32_t funcs = base + R32(ed + 0x1c), names = base + R32(ed + 0x20), ords = base + R32(ed + 0x24);
++    size_t ln = strlen(name);
++    for (uint32_t i = 0; i < nn; i++) {
++        uint32_t s = base + R32(names + 4 * i), k = 0;
++        while (k <= ln && R8(s + k) == (uint8_t)name[k])
++            k++;
++        if (k == ln + 1) {
++            uint32_t rva = R32(funcs + 4 * R16(ords + 2 * i));
++            if (rva >= dir && rva < dir + dsz)
++                return 0;               /* (forwarded: not this module's code) */
++            return base + rva;
++        }
++    }
++    return 0;
++}
++
++static int is_hooked(uint32_t a)
++{
++    for (int i = 0; i < hooked_count; i++)
++        if (hooked_table[i].addr == a)
++            return 1;
++    return 0;
++}
++
++static int crt_lookup(void)
++{
++    pthread_mutex_lock(&crt_once);
++    if (crt_found < 0) {
++        crt_found = 0;
++        for (int i = 0; i < module_count && !crt_found; i++) {
++            const ModuleEntry *m = &module_table[i];
++            uint32_t d = pe_export(m->base, "__dllonexit");
++            if (!d || !is_hooked(d))
++                continue;
++            crt_entry = d;
++            crt_realloc = pe_export(m->base, "realloc");
++            if (!crt_realloc)
++                fatal("crt_dllonexit: %s exports __dllonexit (%08x) but not realloc", m->name, d);
++            crt_found = 1;
++            runtime_at_exit(crt_onexit_counts);
++            LOG(LOG_ALWAYS, "crt_dllonexit: %s!__dllonexit %08x grows tables by Microsoft's rule (realloc %08x)",
++                m->name, d, crt_realloc);
++        }
++    }
++    int r = crt_found;
++    pthread_mutex_unlock(&crt_once);
++    return r;
++}
++
++/* The bytes the program may use from p on, in the heap block that holds it; 0xffffffff if p is in none. Two layouts:
++   - p starts a block of one of the runtime's heaps (Wine msvcrt's main heap: malloc of a large size, or any size before
++     _set_sbh_threshold): that block's size, as HeapSize gives it (= Wine's _msize then);
++   - p lies inside a block of Wine msvcrt's small-block heap (malloc below the threshold CrySystem sets with
++     _set_sbh_threshold): Wine allocates size + 4 + 16 bytes there, aligns p up to 16 and keeps the block's start in
++     the aligned word below p; the usable bytes run from p to that block's end. Wine's _msize returns the whole
++     block's size instead, 4..20 bytes more than p has. (Layout read from the translated msvcr80: _msize 0x11027970.)
++   HeapValidate is the runtime's own check of a block start against a heap (header and both neighbours). */
++extern int heap_validate(uint32_t hh, uint32_t p);
++static uint32_t heap_holding_start(uint32_t p)
++{
++    for (uint32_t h = 0x7e000000u; h < 0x7e000100u; h++)
++        if (heap_validate(h, p))
++            return h;
++    return 0;
++}
++static uint32_t usable_from(uint32_t p)
++{
++    uint32_t h = heap_holding_start(p);
++    if (h)
++        return heap_size(h, p);
++    uint32_t base = R32((p - 4) & ~3u);
++    if (base && base < p && p - base <= 64 && (h = heap_holding_start(base))) {
++        uint32_t s = heap_size(h, base);
++        if (base + s > p)
++            return base + s - p;
++    }
++    return 0xffffffffu;
++}
++
++/* the hooked function's return (cdecl): eax, the return address popped */
++static int crt_ret(CPU *c, uint32_t entry, uint32_t eax)
++{
++    c->esp = entry;
++    c->eax = eax;
++    c->ret = R32(c->esp);
++    c->esp += 4;
++    return 1;
++}
++
++/* __dllonexit(func, &start, &end) -> func, or NULL */
++static int crt_dllonexit(CPU *c)
++{
++    uint32_t entry = c->esp, func = ARG(0), pbegin = ARG(1), pend = ARG(2);
++    if (crt_lookup() != 1)
++        fatal("crt_dllonexit: hooked, but no translated module exports a hooked __dllonexit and realloc");
++    __atomic_fetch_add(&n_calls, 1, __ATOMIC_RELAXED);
++    if (!pbegin || !pend)
++        return crt_ret(c, entry, 0);
++    uint32_t begin = R32(pbegin), end = R32(pend);
++    if (!begin || !end || end < begin || ((end - begin) & 3))
++        return crt_ret(c, entry, 0);
++    uint32_t count = (end - begin) / 4;
++    uint32_t bytes = usable_from(begin);
++    if (bytes == 0xffffffffu) {         /* not a heap block */
++        __atomic_fetch_add(&n_failed, 1, __ATOMIC_RELAXED);
++        return crt_ret(c, entry, 0);
++    }
++    uint32_t cap = bytes / 4;
++    if (count >= cap) {
++        /* full: grow by the current size, at most 512 entries; failing that, by 4 */
++        uint32_t inc = count < 512 ? count : 512, nb = 0;
++        if (inc >= 4 && count + inc <= 0x3fffffffu)
++            nb = guest_call(c, crt_realloc, 2, begin, (count + inc) * 4);
++        if (!nb) {
++            if (inc >= 4)
++                __atomic_fetch_add(&n_fallback, 1, __ATOMIC_RELAXED);
++            if (count + 4 <= 0x3fffffffu)
++                nb = guest_call(c, crt_realloc, 2, begin, (count + 4) * 4);
++        }
++        if (!nb) {
++            __atomic_fetch_add(&n_failed, 1, __ATOMIC_RELAXED);
++            return crt_ret(c, entry, 0);
++        }
++        __atomic_fetch_add(&n_grow, 1, __ATOMIC_RELAXED);
++        if (nb != begin)
++            __atomic_fetch_add(&n_moved, 1, __ATOMIC_RELAXED);
++        uint32_t nbytes = usable_from(nb);
++        LOG(LOG_ALWAYS, "crt_dllonexit: table %08x of %u entries full (capacity %u), grown -> %08x (%u bytes)%s (from %08x)",
++            begin, count, cap, nb, nbytes, nb != begin ? ", moved" : "", R32(entry));
++        cap = nbytes / 4;
++        begin = nb;
++        end = nb + count * 4;
++    }
++    if (exit_trace_on && exit_trace_on())
++        LOG(LOG_ALWAYS, "exit trace: __dllonexit(%08x) from %08x: entry %u of table %08x (capacity %u)", func, R32(entry),
++            count, begin, cap);
++    W32(end, func);
++    end += 4;
++    W32(pbegin, begin);
++    W32(pend, end);
++    return crt_ret(c, entry, func);
++}
++
++/* the counts, in the runtime log at the process exit (runtime_at_exit) */
++static void crt_onexit_counts(void)
++{
++    LOG(LOG_ALWAYS, "crt_dllonexit: %u registrations, %u grown (%u moved, %u by 4 after a failed step), %u failed",
++            n_calls, n_grow, n_moved, n_fallback, n_failed);
++}
++
++__attribute__((constructor)) static void crt_onexit_init(void)
++{
++    if (&hook_crt_dllonexit)
++        hook_crt_dllonexit = crt_dllonexit;
++}

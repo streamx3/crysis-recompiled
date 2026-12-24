@@ -1,0 +1,257 @@
+runtime: critical-section slots are made as the program needs them (there were 1,024, then a fatal stop) and a deleted section's slot is used again; a section deleted while held keeps its slot; a late waiter never stays in a slot that became another section's; the marker is stored last, so a section initialised at its first use (src/winapi static_cs.c) is safe to find without a lock
+diff -ruN '--exclude=__pycache__' '--exclude=build' 01/toolkit/runtime/win32/sync.c 02/toolkit/runtime/win32/sync.c
+--- a/runtime/win32/sync.c
++++ b/runtime/win32/sync.c
+@@ -809,37 +809,137 @@
+ }
+ 
+ /* ------------------------------------------------------------------ critical sections
+-   The program's CRITICAL_SECTION (24 bytes) keeps an index into our table at +0x10 and a
+-   marker at +0x14. */
++   The program's CRITICAL_SECTION (24 bytes) keeps the index of its slot at +0x10 and a marker at
++   +0x14. A slot is a recursive host mutex. Slots are made in chunks that never move, as many as the
++   program asks for (there was a table of 1,024, never given back: the 1,025th InitializeCriticalSection
++   stopped the program), and DeleteCriticalSection gives a slot back for the next section:
++   - only the section a slot was made for gives it back (a copy of the structure does not), and only
++     when nobody is in it; a section deleted while it is held keeps its slot for good, as every
++     deleted section did (counted: "deleted while held");
++   - a thread that gets a slot's mutex looks at the section again: if the structure no longer names
++     that slot (deleted while the thread was on its way in, and the slot may be another section's
++     now) it lets go at once, so a late waiter never stays inside another section's slot;
++   - InitializeCriticalSection on a structure that still names its own slot, with nobody in it (an
++     object made again at the same address without DeleteCriticalSection), keeps that slot.
++   LeaveCriticalSection by a thread that does not own the section does nothing, as before (the host
++   mutex refused it; Windows would let the owner's hold go). */
+ #define CS_MAGIC 0x43534e4cu
+-#define MAXCS 1024
+-static pthread_mutex_t cs_tab[MAXCS];
+-static int ncs;
++#define CS_CHUNK 1024
++#define CS_CHUNKS 4096
++enum { CS_FREE, CS_LIVE, CS_DEAD };
++typedef struct {
++    pthread_mutex_t m;
++    void *owner;                        /* the thread in it (cs_me of that thread), written holding m */
++    int count;                          /* ... and how deep */
++    uint32_t addr;                      /* the section it was made for */
++    int index, next_free;
++    uint8_t state;                      /* CS_FREE, CS_LIVE, CS_DEAD (deleted while held: never reused) */
++} CsSlot;
++static CsSlot *cs_chunks[CS_CHUNKS];
++static int cs_made, cs_free_head = -1;  /* slots made so far; the free list (both under cs_lock) */
++static pthread_mutex_t cs_lock = PTHREAD_MUTEX_INITIALIZER;
++static unsigned long cs_live, cs_peak, cs_inits, cs_deletes, cs_dead;
++static __thread char cs_me;             /* (its address names the calling thread) */
++
++static CsSlot *cs_slot(uint32_t i)
++{
++    if (i >= (uint32_t)__atomic_load_n(&cs_made, __ATOMIC_ACQUIRE))
++        return NULL;
++    return &__atomic_load_n(&cs_chunks[i / CS_CHUNK], __ATOMIC_ACQUIRE)[i % CS_CHUNK];
++}
+ 
+-static pthread_mutex_t *cs_get(uint32_t cs)
++/* the slot the section names; the program stops if it names none (not initialised) */
++static CsSlot *cs_get(uint32_t cs)
+ {
+-    if (R32(cs + 0x14) != CS_MAGIC)
++    CsSlot *s = R32(cs + 0x14) == CS_MAGIC ? cs_slot(R32(cs + 0x10)) : NULL;
++    if (!s)
+         fatal("critical section %08x used before InitializeCriticalSection", cs);
+-    return &cs_tab[R32(cs + 0x10)];
++    return s;
++}
++
++/* the calling thread has just taken s's mutex for section cs: 1 if it is in the section now; 0 if the
++   section was deleted meanwhile and its slot given back (the mutex is let go: there is nothing to hold) */
++static inline int cs_entered(uint32_t cs, CsSlot *s)
++{
++    if (__builtin_expect(R32(cs + 0x14) != CS_MAGIC || R32(cs + 0x10) != (uint32_t)s->index, 0) && s->state != CS_DEAD) {
++        pthread_mutex_unlock(&s->m);
++        return 0;
++    }
++    s->owner = &cs_me;
++    s->count++;
++    return 1;
++}
++
++/* a free slot (cs_lock held) */
++static CsSlot *cs_take(void)
++{
++    if (cs_free_head >= 0) {
++        CsSlot *s = cs_slot((uint32_t)cs_free_head);
++        cs_free_head = s->next_free;
++        return s;
++    }
++    if (cs_made % CS_CHUNK == 0) {
++        if (cs_made / CS_CHUNK == CS_CHUNKS)
++            fatal("too many critical sections (%d)", cs_made);
++        CsSlot *ch = calloc(CS_CHUNK, sizeof *ch);
++        if (!ch)
++            fatal("out of memory");
++        pthread_mutexattr_t a;
++        pthread_mutexattr_init(&a);
++        pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE);
++        for (int k = 0; k < CS_CHUNK; k++) {
++            pthread_mutex_init(&ch[k].m, &a);
++            ch[k].index = cs_made + k;
++        }
++        pthread_mutexattr_destroy(&a);
++        __atomic_store_n(&cs_chunks[cs_made / CS_CHUNK], ch, __ATOMIC_RELEASE);
++    }
++    __atomic_store_n(&cs_made, cs_made + 1, __ATOMIC_RELEASE);
++    return cs_slot((uint32_t)cs_made - 1);
++}
++
++/* 1 if nobody is in the slot now, the calling thread included (cs_lock held) */
++static int cs_idle(CsSlot *s)
++{
++    if (pthread_mutex_trylock(&s->m) != 0)
++        return 0;                       /* (another thread holds it) */
++    int idle = s->count == 0;           /* (not 0: the calling thread itself holds it) */
++    pthread_mutex_unlock(&s->m);
++    return idle;
+ }
+ 
+ API(KERNEL32, InitializeCriticalSection, 1)
+ {
+     uint32_t cs = ARG(0);
+-    pthread_mutex_lock(&klock);
+-    if (ncs >= MAXCS)
+-        fatal("too many critical sections");
+-    int i = ncs++;
+-    pthread_mutexattr_t a;
+-    pthread_mutexattr_init(&a);
+-    pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE);
+-    pthread_mutex_init(&cs_tab[i], &a);
+-    pthread_mutexattr_destroy(&a);
+-    pthread_mutex_unlock(&klock);
++    pthread_mutex_lock(&cs_lock);
++    cs_inits++;
++    CsSlot *s = R32(cs + 0x14) == CS_MAGIC ? cs_slot(R32(cs + 0x10)) : NULL;
++    if (s && s->state == CS_LIVE && s->addr == cs) {
++        /* initialised again without DeleteCriticalSection (Windows makes it a new, free section): it
++           keeps its slot if nobody is in it, else the slot is left to whoever holds it */
++        if (!cs_idle(s)) {
++            s->state = CS_DEAD;
++            cs_dead++;
++            cs_live--;
++            s = NULL;
++        }
++    } else
++        s = NULL;
++    if (!s) {
++        s = cs_take();
++        s->state = CS_LIVE;
++        s->addr = cs;
++        if (++cs_live > cs_peak)
++            cs_peak = cs_live;
++    }
++    pthread_mutex_unlock(&cs_lock);
++    __atomic_store_n((uint32_t *)gptr(cs + 0x14), 0, __ATOMIC_SEQ_CST);   /* (no section while it is filled in) */
+     memset(gptr(cs), 0, 24);
+     W32(cs + 4, 0xffffffffu);            /* LockCount */
+-    W32(cs + 0x10, i);
+-    W32(cs + 0x14, CS_MAGIC);
++    W32(cs + 0x10, (uint32_t)s->index);
++    /* the marker last, as one store that other threads see after the index: a thread that finds the
++       marker uses the index without a lock (a section initialised at its first use: src/winapi) */
++    __atomic_store_n((uint32_t *)gptr(cs + 0x14), CS_MAGIC, __ATOMIC_SEQ_CST);
+     return 0;
+ }
+ 
+@@ -852,18 +952,41 @@
+ 
+ API(KERNEL32, DeleteCriticalSection, 1)
+ {
+-    W32(ARG(0) + 0x14, 0);
++    uint32_t cs = ARG(0);
++    if (R32(cs + 0x14) != CS_MAGIC)
++        return 0;                       /* (not initialised, or deleted already) */
++    CsSlot *s = cs_slot(R32(cs + 0x10));
++    W32(cs + 0x14, 0);
++    if (!s)
++        return 0;
++    pthread_mutex_lock(&cs_lock);
++    cs_deletes++;
++    if (s->state == CS_LIVE && s->addr == cs) {
++        cs_live--;
++        if (cs_idle(s)) {
++            s->state = CS_FREE;
++            s->next_free = cs_free_head;
++            cs_free_head = s->index;
++        } else {
++            s->state = CS_DEAD;         /* somebody is in it: its slot is never another section's */
++            cs_dead++;
++        }
++    }
++    pthread_mutex_unlock(&cs_lock);
+     return 0;
+ }
+ 
+ API(KERNEL32, EnterCriticalSection, 1)
+ {
++    uint32_t cs = ARG(0);
++    CsSlot *s = cs_get(cs);
++    pthread_mutex_t *m = &s->m;
+     if (deterministic) {                /* held by a thread waiting its turn: let it run */
+-        while (pthread_mutex_trylock(cs_get(ARG(0))) != 0)
++        while (pthread_mutex_trylock(m) != 0)
+             det_yield();
++        cs_entered(cs, s);
+         return 0;
+     }
+-    pthread_mutex_t *m = cs_get(ARG(0));
+     if (rt_exit_phase()) {
+         /* PROCESS EXIT: the other threads are stopped, as Windows' ExitProcess terminated them wherever
+            they were, so a critical section that is not free now is owned by a stopped thread (or by
+@@ -874,6 +997,7 @@
+             extern void process_exit_abandoned(uint32_t cs) __attribute__((noreturn));
+             process_exit_abandoned(ARG(0));
+         }
++        cs_entered(cs, s);
+         return 0;
+     }
+     /* (a critical section is the program's lock, not the runtime's: a thread stopped by a process stop
+@@ -881,17 +1005,24 @@
+     int d = rt_unlocked_begin();
+     pthread_mutex_lock(m);
+     rt_unlocked_end(d);
++    cs_entered(cs, s);
+     return 0;
+ }
+ 
+ API(KERNEL32, TryEnterCriticalSection, 1)
+ {
+-    return pthread_mutex_trylock(cs_get(ARG(0))) == 0;
++    CsSlot *s = cs_get(ARG(0));
++    return pthread_mutex_trylock(&s->m) == 0 && cs_entered(ARG(0), s);
+ }
+ 
+ API(KERNEL32, LeaveCriticalSection, 1)
+ {
+-    pthread_mutex_unlock(cs_get(ARG(0)));
++    CsSlot *s = cs_get(ARG(0));
++    if (s->owner != &cs_me)
++        return 0;                       /* (not in it: nothing to let go) */
++    if (--s->count == 0)
++        s->owner = NULL;
++    pthread_mutex_unlock(&s->m);
+     return 0;
+ }
+ 
+@@ -1030,9 +1161,11 @@
+ {
+ #if defined(__linux__) && defined(__GLIBC__)
+     int now = (int)gettid();
+-    for (int i = 0; i < ncs; i++)
+-        if (cs_tab[i].__data.__owner == old_tid)
+-            cs_tab[i].__data.__owner = now;
++    for (int i = 0; i < cs_made; i++) {
++        CsSlot *s = cs_slot((uint32_t)i);
++        if (s->m.__data.__owner == old_tid)
++            s->m.__data.__owner = now;
++    }
+ #else
+     (void)old_tid;
+ #endif

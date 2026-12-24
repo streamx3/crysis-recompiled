@@ -1,0 +1,419 @@
+self-test: two pages above 2 GB (0x80000000, 0xfffef000) in the emulator and the harness, and nine cases that use them through every kind of memory operand (absolute, base + index * scale + displacement with sums that wrap at 4 GB, string, x87, SSE/MMX, locked, bit strings, calls through pointers); forms.py --mem points a game's instruction forms there [port/client/level: re-cut: the cases are appended after the client translator series' own cases]
+diff -ruN C/tests/selftest/cases.s D/tests/selftest/cases.s
+--- C/tests/selftest/cases.s
++++ D/tests/selftest/cases.s
+@@ -1509,3 +1509,251 @@
+         fild qword ptr [S + 0x530]
+         fstp qword ptr [R + 40]
+         ret
++
++# ---------------------------------------------------------------- crysis port: addresses above 2 GB
++# A large-address-aware 32-bit program gets memory from 0x80000000 up to 0xfffeffff on 64-bit Windows.
++# The translation computes every address in 32 bits and turns it into a host pointer by zero extension
++# (runtime/cpu/cpu.h GP): these cases use the two pages run.py and harness.c map there (HL: the first
++# page above 2 GB; HT: the last page such a program has), each a copy of the scratch page at the start,
++# through every kind of memory operand the translator emits: absolute, base + index * scale +
++# displacement (with sums that pass 4 GB and wrap, as the CPU computes them), string instructions,
++# x87, SSE and MMX operands, locked instructions, bit strings, calls through pointers kept there.
++        .set HL, 0x80000000
++        .set HT, 0xfffef000
++case_hi_abs:
++        mov eax, dword ptr [HL + 4]
++        add eax, dword ptr [HT + 8]
++        FL 0
++        mov word ptr [HL + 0x40], ax
++        mov byte ptr [HT + 0x41], ah
++        movzx ecx, byte ptr [HT + 0x13]
++        movsx edx, word ptr [HL + 0x22]
++        add dword ptr [HT + 0x50], ecx
++        FL 4
++        sub word ptr [HL + 0x54], dx
++        FL 8
++        xor byte ptr [HT + 0xffb], cl          # the byte at 0xfffeffff's dword
++        mov dword ptr [HT + 0xffc], edx         # the last dword
++        mov esi, dword ptr [HT + 0xffc]
++        cmp dword ptr [HL], esi
++        FL 12
++        neg dword ptr [HL + 0x60]
++        not word ptr [HT + 0x64]
++        inc byte ptr [HL + 0x68]
++        dec dword ptr [HT + 0x6c]
++        shl dword ptr [HL + 0x70], 3
++        imul edi, dword ptr [HT + 0x74], 0x1234567
++        xchg ebx, dword ptr [HL + 0x78]
++        push dword ptr [HL + 0x7c]
++        pop dword ptr [HT + 0x80]
++        test dword ptr [HT + 0x84], 0x80000001
++        setne byte ptr [HL + 0x88]
++        cmovne eax, dword ptr [HT + 0x8c]
++        mov [R + 16], eax
++        ret
++case_hi_base_index:
++        mov ebx, HL
++        and esi, 0xff
++        mov eax, [ebx + esi * 4 + 0x10]
++        mov [ebx + esi * 8 + 0x400], eax
++        lea edi, [ebx + esi * 2]
++        mov cx, [edi + 0x100]
++        mov [edi + esi + 0x300], cl
++        mov ebp, HT + 0x800
++        mov edx, [ebp + esi * 4 - 0x400]        # a negative displacement
++        mov [ebp + esi - 0x200], dl
++        add [ebp + esi * 2 + 0x7fc - 0x1fe], edx
++        FL 0
++        movzx ecx, byte ptr [ebp + esi * 8 - 0x800]
++        lea ebx, [ebp + esi * 4 + 0x100]        # lea with a base above 2 GB: arithmetic only
++        mov [R + 4], ebx
++        mov [R + 8], ecx
++        mov [R + 12], edi
++        mov ebx, HT + 0xffc
++        mov eax, [ebx]                          # a register alone, the last dword
++        mov ebx, HL
++        add eax, [ebx]                          # the first dword above 2 GB
++        mov [R + 16], eax
++        ret
++# sums that pass 4 GB: the address is the sum's low 32 bits
++case_hi_wrap:
++        mov ebx, 0xf0000000
++        mov ecx, 0x90000000
++        mov eax, [ebx + ecx + 0x20]             # 0x180000020 -> HL + 0x20
++        mov edx, 0x40000000
++        add eax, [ebx + edx * 4 + 0x90000030]   # index * 4 = 4 GB = 0 -> HL + 0x30
++        mov edi, 0xfffffff0
++        mov ebp, HL + 0x100
++        add eax, [ebp + edi]                    # an index of -16 -> HL + 0xf0
++        add eax, [ebp + edi * 8 + 0x80]         # -128 + 0x80 -> HL + 0x100
++        mov ebx, HT + 0x800
++        add eax, [ebx + 0x10010840]             # from the top page past 4 GB into the scratch page (+0x40)
++        mov [ebx + 0x10010880], eax             # ... a store there (+0x80)
++        mov esi, 0x7fffffff
++        add eax, [esi + esi + 0x80000102]       # 2 * 0x7fffffff + 0x80000102 -> HL + 0x100
++        mov ecx, 0xc0000004
++        mov [ecx * 2 + 0x200], eax              # no base: 0x180000008 + 0x200 -> HL + 0x208
++        mov edx, 0x3fffc000
++        mov ebx, 0x7ffff000
++        add eax, [ebx + edx * 4 + 0x80000ff0]   # 0x7ffff000 + 0xffff0000 + 0x80000ff0 -> HT + 0xff0
++        mov [R + 0], eax
++        lea ebx, [esi + esi * 8 + 0x12345678]   # lea wraps the same way
++        mov [R + 4], ebx
++        ret
++case_hi_string:
++        cld
++        mov esi, HL + 0x000
++        mov edi, HT + 0x100
++        mov ecx, 64
++        rep movsb
++        mov ecx, 16
++        rep movsd
++        mov [R + 0], esi
++        mov [R + 4], edi
++        mov edi, HL + 0x800
++        mov ecx, 32
++        rep stosd
++        stosw
++        stosb
++        mov esi, HT + 0x300
++        lodsd
++        mov [R + 8], eax
++        lodsb
++        mov edi, HL + 0x300
++        cmpsd
++        FL 12
++        scasb
++        FL 16
++        std                                     # backward, from the top page's end downwards
++        mov esi, HT + 0xffc
++        mov edi, HL + 0xffc
++        mov ecx, 8
++        rep movsd
++        mov [R + 20], esi
++        mov [R + 24], edi
++        mov edi, HT + 0xeff
++        mov ecx, 5
++        rep stosb
++        cld
++        mov [R + 28], edi
++        ret
++case_hi_x87:
++        fld qword ptr [HL + 0x100]
++        fmul qword ptr [HT + 0x108]
++        fadd dword ptr [HL + 0x200]
++        fst dword ptr [HT + 0x400]
++        fstp qword ptr [HL + 0x408]
++        fild dword ptr [HT + 0x004]
++        fild word ptr [HL + 0x008]
++        faddp
++        fistp qword ptr [HT + 0x410]
++        fld dword ptr [HT + 0x204]
++        fstp tbyte ptr [HL + 0x420]
++        fld tbyte ptr [HL + 0x420]
++        mov ebx, HT + 0x800
++        mov esi, 3
++        fdiv qword ptr [ebx + esi * 8 - 0x700]  # HT + 0x118
++        fcom dword ptr [ebx - 0x5f8]            # HT + 0x208
++        fnstsw ax
++        and eax, 0x4500
++        mov [R + 0], eax
++        fstp qword ptr [ebx + esi * 8 - 0x3e8]  # HT + 0x430
++        fnstcw word ptr [HL + 0x440]
++        ret
++case_hi_sse:
++        movups xmm0, [HL + 0x200]
++        addps xmm0, [HT + 0x210]
++        movups [HT + 0x440], xmm0
++        movss xmm1, dword ptr [HL + 0x204]
++        mulss xmm1, dword ptr [HT + 0x208]
++        movss dword ptr [HL + 0x450], xmm1
++        movsd xmm2, qword ptr [HT + 0x100]
++        addsd xmm2, qword ptr [HL + 0x108]
++        movsd qword ptr [HT + 0x458], xmm2
++        movdqu xmm3, [HL + 0x021]
++        paddd xmm3, [HT + 0x220]
++        movdqu [HT + 0x461], xmm3
++        mov ebx, HL + 0x400
++        mov ecx, 0x10
++        movaps xmm4, [ebx + ecx * 8 - 0x280]    # HL + 0x200
++        movlps xmm4, qword ptr [ebx + ecx * 4 + 0x1c0 - 0x400]   # HL + 0x200
++        movhps qword ptr [ebx + 0x80], xmm4     # HL + 0x480
++        movq mm0, [HL + 0x030]
++        paddb mm0, [HT + 0x038]
++        movq [HL + 0x490], mm0
++        movd mm1, dword ptr [HT + 0x040]
++        movd dword ptr [HT + 0x498], mm1
++        cvtsi2ss xmm5, dword ptr [HT + 0x004]
++        movss dword ptr [HL + 0x4a0], xmm5
++        comiss xmm1, dword ptr [HL + 0x20c]
++        FL 0
++        emms
++        ret
++# mask 0x8d5
++case_hi_lock:
++        lock add dword ptr [HL + 0x00], eax
++        FL 0
++        lock sub dword ptr [HT + 0x04], 0x12345
++        lock xadd dword ptr [HL + 0x08], ebx
++        FL 4
++        mov eax, dword ptr [HT + 0x0c]
++        lock cmpxchg dword ptr [HT + 0x0c], ecx
++        FL 8
++        lock inc dword ptr [HL + 0x10]
++        lock dec word ptr [HT + 0x14]
++        lock or byte ptr [HL + 0x18], dl
++        lock and dword ptr [HT + 0x1c], esi
++        lock xor dword ptr [HL + 0x20], edi
++        xchg dword ptr [HT + 0x24], edx
++        mov ebx, HT + 0x800
++        lock add dword ptr [ebx + 0x10010840], 7    # (wraps into the scratch page, +0x40)
++        lock bts dword ptr [HL + 0x28], 5
++        FL 12
++        lock btr dword ptr [HT + 0x2c], 31
++        mov eax, dword ptr [HL + 0x30]
++        mov edx, dword ptr [HL + 0x34]
++        mov ebx, 0x11111111
++        mov ecx, 0x22222222
++        lock cmpxchg8b qword ptr [HL + 0x30]
++        mov [R + 16], ebx
++        mov [R + 20], edx
++        ret
++# bit strings: a register's bit offset counts from the operand, upwards and downwards
++# mask 0x1
++case_hi_bt:
++        and eax, 0x3ff
++        bt dword ptr [HL + 0x400], eax
++        FL 0
++        bts dword ptr [HT + 0x400], eax
++        FL 4
++        mov ecx, eax
++        neg ecx                                  # a negative bit offset: the dwords below
++        btr dword ptr [HL + 0x800], ecx
++        FL 8
++        btc dword ptr [HT + 0x800], ecx
++        FL 12
++        mov ebx, HT + 0xffc
++        bt dword ptr [ebx], 31                   # the last bit of the last dword
++        FL 16
++        ret
++helper_hi_a:
++        add eax, 0x1111
++        ret
++helper_hi_b:
++        xor eax, 0x2222
++        ret
++# pointers to code kept above 2 GB: calls through a memory operand there, and xlat with a table there
++case_hi_call:
++        mov dword ptr [HL + 0x500], offset helper_hi_a
++        mov dword ptr [HT + 0x504], offset helper_hi_b
++        call dword ptr [HL + 0x500]
++        mov ecx, HT
++        call dword ptr [ecx + 0x504]
++        mov edx, 1
++        mov ebx, HL + 0x4fc
++        call dword ptr [ebx + edx * 4]           # helper_hi_a again
++        mov [R + 0], eax
++        mov ebx, HT + 0x300
++        xlatb
++        mov [R + 4], eax
++        ret
+diff -ruN C/tests/selftest/forms.py D/tests/selftest/forms.py
+--- C/tests/selftest/forms.py
++++ D/tests/selftest/forms.py
+@@ -6,7 +6,7 @@
+ SSE and MMX forms their registers loaded from scratch and stored back after. run.py --forms FILE
+ runs them on random inputs in Unicorn and translated, like the hand-written cases.
+ 
+-    python3 tests/selftest/forms.py GAME_DIR GEN_DIR [--out FILE] [--max N]
++    python3 tests/selftest/forms.py GAME_DIR GEN_DIR [--out FILE] [--max N] [--mem ADDR]
+ 
+ The output (default build/selftest/forms_<module>.s) holds the game's own instruction bytes
+ re-assembled: it stays in build/ and is never committed or published.
+@@ -24,7 +24,8 @@
+ from pe import PE       # noqa: E402
+ import x86              # noqa: E402
+ 
+-MEM = '[0x10000040]'    # scratch + 0x40: every rewritten memory operand
++MEM = '[0x10000040]'    # scratch + 0x40: every rewritten memory operand (--mem ADDR: another place,
++                        # e.g. 0xfffef040 in run.py's page above 2 GB)
+ SKIP = {'jmp', 'call', 'ret', 'retn', 'retf', 'iret', 'iretd', 'int', 'int3', 'into', 'loop',
+         'loope', 'loopne', 'jecxz', 'jcxz', 'leave', 'enter', 'hlt', 'cpuid', 'rdtsc', 'in', 'out',
+         'div', 'idiv', 'popfd', 'popf', 'popal', 'popa', 'pushal', 'pusha', 'bound', 'lock',
+@@ -164,7 +165,11 @@
+     ap.add_argument('gen')
+     ap.add_argument('--out')
+     ap.add_argument('--max', type=int, default=4000)
++    ap.add_argument('--mem', help='where the memory operands point (default 0x10000040)')
+     args = ap.parse_args()
++    if args.mem:
++        global MEM
++        MEM = '[0x%08x]' % int(args.mem, 16)
+     mods = []
+     for f, base in modules(args.gen):
+         try:
+diff -ruN C/tests/selftest/harness.c D/tests/selftest/harness.c
+--- C/tests/selftest/harness.c
++++ D/tests/selftest/harness.c
+@@ -4,9 +4,12 @@
+      harness IMAGE.bin < states > results
+ 
+    The program image is mapped at 0x400000 as Windows would map it, the scratch memory at
+-   0x10000000 and a stack at 0x20000000, the same places run.py gives the Unicorn emulator.
++   0x10000000 and a stack at 0x20000000, the same places run.py gives the Unicorn emulator; and
++   two pages above 2 GB (0x80000000, 0xfffef000), each a copy of the scratch page at the start of
++   a run (the cases case_hi_*: addresses a large-address-aware program can be given).
+    Each state: the function's address, eax..edi, the scratch page. Each result: eax..edi, the
+-   scratch page, the 256 bytes below the starting stack pointer, and a status (0 = returned). */
++   scratch page, the 256 bytes below the starting stack pointer, a status (0 = returned), and the
++   two high pages. */
+ #define _GNU_SOURCE
+ #include <setjmp.h>
+ #include <stdarg.h>
+@@ -25,7 +28,9 @@
+ #define SENTINEL 0x7efe0000u
+ 
+ typedef struct { uint32_t fn, regs[8]; uint8_t scratch[SCRATCH_SIZE]; } In;
+-typedef struct { uint32_t regs[8]; uint8_t scratch[SCRATCH_SIZE]; uint8_t stack[256]; uint32_t status; } Out;
++static const uint32_t high[2] = {0x80000000u, 0xfffef000u};
++typedef struct { uint32_t regs[8]; uint8_t scratch[SCRATCH_SIZE]; uint8_t stack[256]; uint32_t status;
++                 uint8_t high[2][SCRATCH_SIZE]; } Out;
+ 
+ static jmp_buf stop;
+ static uint32_t stop_status;
+@@ -140,6 +145,8 @@
+     fclose(f);
+     map(SCRATCH, SCRATCH_SIZE);
+     map(STACK, STACK_SIZE);
++    map(high[0], SCRATCH_SIZE);
++    map(high[1], SCRATCH_SIZE);
+ 
+     fpu_sw_exceptions = 0;              /* the emulator does not model the x87 exception bits (as lockstep) */
+     static In in;
+@@ -152,6 +159,8 @@
+         fpu_activate(c);
+         memcpy(&c->eax, in.regs, sizeof in.regs);   /* eax ecx edx ebx esp ebp esi edi */
+         memcpy((void *)(uintptr_t)SCRATCH, in.scratch, SCRATCH_SIZE);
++        memcpy((void *)(uintptr_t)high[0], in.scratch, SCRATCH_SIZE);
++        memcpy((void *)(uintptr_t)high[1], in.scratch, SCRATCH_SIZE);
+         memset((void *)(uintptr_t)STACK, 0, STACK_SIZE);
+         c->esp = STACK_TOP - 4;
+         W32(c->esp, SENTINEL);
+@@ -166,6 +175,8 @@
+         memcpy(out.scratch, (void *)(uintptr_t)SCRATCH, SCRATCH_SIZE);
+         memcpy(out.stack, (void *)(uintptr_t)(STACK_TOP - 256), 256);
+         out.status = stop_status;
++        memcpy(out.high[0], (void *)(uintptr_t)high[0], SCRATCH_SIZE);
++        memcpy(out.high[1], (void *)(uintptr_t)high[1], SCRATCH_SIZE);
+         fwrite(&out, sizeof out, 1, stdout);
+         fflush(stdout);
+     }
+diff -ruN C/tests/selftest/run.py D/tests/selftest/run.py
+--- C/tests/selftest/run.py
++++ D/tests/selftest/run.py
+@@ -22,6 +22,10 @@
+ BUILD = os.path.join(ROOT, 'build', 'selftest')
+ BASE, TEXT_RVA = 0x400000, 0x1000
+ SCRATCH, SCRATCH_SIZE = 0x10000000, 0x1000
++# two more pages, above 2 GB: the first one there and the last one a large-address-aware 32-bit program
++# has on 64-bit Windows. Each starts every run as a copy of the scratch page and is compared after it
++# (the cases case_hi_*: every address the translation makes must reach them as the CPU's does)
++HIGH = (0x80000000, 0xfffef000)
+ STACK, STACK_SIZE = 0x20000000, 0x10000
+ STACK_TOP = STACK + 0xf000
+ SENTINEL = 0x7efe0000
+@@ -163,6 +167,9 @@
+     uc.mem_write(BASE, image)
+     uc.mem_map(SCRATCH, SCRATCH_SIZE)
+     uc.mem_write(SCRATCH, scratch)
++    for h in HIGH:
++        uc.mem_map(h, SCRATCH_SIZE)
++        uc.mem_write(h, scratch)
+     uc.mem_map(STACK, STACK_SIZE)
+     uc.reg_write(X.UC_X86_REG_CR0, (uc.reg_read(X.UC_X86_REG_CR0) & ~0x4) | 0x2)   # FPU, no EM
+     uc.reg_write(X.UC_X86_REG_CR4, uc.reg_read(X.UC_X86_REG_CR4) | 0x600)           # SSE on
+@@ -192,13 +199,14 @@
+         if uc.reg_read(X.UC_X86_REG_EIP) != SENTINEL:
+             status = 1
+     out = [uc.reg_read(getattr(X, 'UC_X86_REG_' + n.upper())) for n in REGS]
+-    return out, bytes(uc.mem_read(SCRATCH, SCRATCH_SIZE)), bytes(uc.mem_read(STACK_TOP - 256, 256)), status
++    high = b''.join(bytes(uc.mem_read(h, SCRATCH_SIZE)) for h in HIGH)
++    return out, bytes(uc.mem_read(SCRATCH, SCRATCH_SIZE)), bytes(uc.mem_read(STACK_TOP - 256, 256)), status, high
+ 
+ 
+ def compare(name, mask, a, b):
+     """differences between the emulator's result a and the translation's b"""
+-    ra, sa, ka, sta = a
+-    rb, sb, kb, stb = b
++    ra, sa, ka, sta, ha = a
++    rb, sb, kb, stb, hb = b
+     out = []
+     if sta or stb:
+         return ['status: emulator %d, translation %d' % (sta, stb)] if sta != stb or sta else []
+@@ -219,6 +227,10 @@
+             out.append('flags at R+%d: %03x, translation %03x (compared %03x)' % (k - RESULTS, fx & 0xfff, fy & 0xfff, mask))
+             continue
+         out.append('scratch +%03x: %s, translation %s' % (k, x.hex(), y.hex()))
++    for k in range(0, len(ha), 4):
++        if ha[k:k + 4] != hb[k:k + 4]:
++            out.append('page %08x +%03x: %s, translation %s' % (HIGH[k // SCRATCH_SIZE], k % SCRATCH_SIZE,
++                                                               ha[k:k + 4].hex(), hb[k:k + 4].hex()))
+     return out
+ 
+ 
+@@ -283,7 +295,7 @@
+             jobs.append((name, mask, regs, scratch))
+     blob = b''.join(struct.pack('<9I', syms[n], *r) + s for n, m, r, s in jobs)
+     p = subprocess.run([harness, image_path], input=blob, capture_output=True)
+-    rec = 8 * 4 + SCRATCH_SIZE + 256 + 4
++    rec = 8 * 4 + SCRATCH_SIZE + 256 + 4 + len(HIGH) * SCRATCH_SIZE
+     res = p.stdout
+     if len(res) != rec * len(jobs):
+         print('the harness stopped after %d of %d runs:\n%s' % (len(res) // rec, len(jobs), p.stderr.decode()[-2000:]))
+@@ -293,8 +305,9 @@
+             failed.setdefault(name, ['no result (harness crashed)'])
+             continue
+         r = res[k * rec:(k + 1) * rec]
++        hi_at = 32 + SCRATCH_SIZE + 256 + 4
+         native = (list(struct.unpack_from('<8I', r)), r[32:32 + SCRATCH_SIZE],
+-                  r[32 + SCRATCH_SIZE:32 + SCRATCH_SIZE + 256], struct.unpack_from('<I', r, rec - 4)[0])
++                  r[32 + SCRATCH_SIZE:32 + SCRATCH_SIZE + 256], struct.unpack_from('<I', r, hi_at - 4)[0], r[hi_at:])
+         emu = run_unicorn(image, syms[name], regs, scratch)
+         d = compare(name, mask, emu, native)
+         if d and name not in failed:

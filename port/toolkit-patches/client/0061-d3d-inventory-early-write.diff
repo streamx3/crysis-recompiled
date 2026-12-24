@@ -1,0 +1,25 @@
+bridge inventory (measurement): the files are also written once the last frame window has ended, so a run whose exit stops early still leaves them
+--- a/runtime/d3d9/d3d9_inv.c
++++ b/runtime/d3d9/d3d9_inv.c
+@@ -402,9 +402,21 @@
+ static __thread char *pend_text;
+ static __thread char pend_check[160];  /* an IDirect3D9 check: counted with its answer after the call */
+ 
++static void inv_write(void);
+ void d3dinv_call(CPU *c, const char *n)
+ {
+     if (strncmp(n, "IDirect3D", 9)) return;
++    /* the files are also written once the last window has ended (port/client/level: a run whose exit stops
++       before the runtime's exit calls would leave none) */
++    static int early_done;
++    if (!early_done && nwin && !strcmp(n, "IDirect3DDevice9::Present")) {
++        unsigned long last = 0;
++        for (int w = 0; w < nwin; w++) if (inv_to[w] > last) last = inv_to[w];
++        if (frame_count > last) {
++            early_done = 1;
++            inv_write();
++        }
++    }
+     pthread_mutex_lock(&ilock);
+     frame_turn();
+     count("M %s", n);

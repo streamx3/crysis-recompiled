@@ -1,0 +1,365 @@
+register jumps into a run of code pieces read as switches: AMD memcpy's alignment jump (Crytek's cryMemcpy: fatal at run time before) and libFLAC's position-independent unrolled sums in FMOD Ex (not translated at all before); self-test cases
+--- a/translator/discover.py
++++ b/translator/discover.py
+@@ -151,6 +151,7 @@
+         self.code_imms = set()    # immediates pointing into .text
+         self.errors = []          # (addr, message)
+         self.stops = {}           # insn addr -> kind: translated as a run-time stop by design (stop_kind)
++        self.run_jumps = {}       # jmp reg addr -> (register, targets): a jump into a run of code pieces
+         self.has_ret = False
+         self.indirect_jumps = set()   # jmp reg/mem that is not a jump table: a tail call
+         self.import_tails = {}    # insn addr -> iat address (jmp [__imp_X])
+@@ -243,6 +244,82 @@
+             return None
+         return None, mask + 1, targets, 'copy run'
+ 
++    # ------------------------------------------------------------------ computed jumps into a run
++    def computed_run_jump(self, f, i, body_ends):
++        """`jmp r` whose target the straight-line code before it computes as K - s*n, n = 0, 1, 2 ...: a jump
++        into a run of equal-size pieces of straight-line code that ends near K, so that n of them run.
++        Two shapes are in real programs:
++        - AMD's memcpy_amd aligning its destination (Crytek's cryMemcpy: `mov r, 8; sub r, edi; and r, 7;
++          sub ebx, r; neg r; add r, K; jmp r` into eight one-byte movsb): n is bounded by the mask. (The
++          routine's other jump, `and r, 15; neg r; add r, K; jmp r`, is copy_run_jump's.)
++        - libFLAC's ia32 routines (in FMOD Ex): `neg a; lea r, [a + a*8 + d]; call $+5; pop p; add r, p;
++          inc r; ...; jmp r` into an unrolled sum of 9-byte pieces. Position-independent: K is the address
++          the call pushes plus d + 1. n is bounded by the pieces themselves.
++        The register's value is followed forward through the block as constant + multiple of one unknown
++        (_affine_block). Every target must start whole instructions without a control transfer that reach
++        the next target exactly; K itself is a target when the last piece ends on it.
++        Returns (None, count, targets, 'computed run') or None."""
++        block = []
++        p = self._prev(body_ends, i.addr)
++        while p is not None and len(block) < 16:
++            if p.mn in ('jmp', 'ret', 'retn', 'int3') or p.mn in COND_JUMPS or \
++                    (p.mn == 'call' and not (p.ops[0][0] == 'i' and p.ops[0][1] == p.next)):
++                break                    # (another path may join after a jump; a call changes registers)
++            block.append(p)
++            p = self._prev(body_ends, p.addr)
++        v = _affine_block(reversed(block)).get(_FAM.get(i.ops[0][1]))
++        if not v or v[2] is None or v[1] >= 0:
++            return None
++        end, step, bound = v[0] & 0xffffffff, -v[1], v[3]
++        if step > 64:
++            return None
++        targets, t = [], end
++        for n in range(1, (bound if bound is not None else 256) + 1):
++            x = t - step
++            ok = self.dec.in_text(x)
++            y = x
++            while ok and y < x + step and (n > 1 or y < end):
++                j = self.dec.at(y)
++                if j is None or j.mn in ('jmp', 'call', 'ret', 'retn', 'int3', 'ud2') or j.mn in COND_JUMPS:
++                    ok = False
++                    break
++                y = j.next
++            if n == 1 and ok:
++                # the last piece: K itself is a target (n = 0) if the piece ends on it (it may be shorter)
++                if y == end:
++                    targets.append(end)
++                elif bound is not None:
++                    return None          # (a masked count can be 0: K must then be a place to go)
++            elif ok and y != t:
++                ok = False
++            if not ok:
++                if bound is not None:
++                    return None          # (the mask allows a value that is no piece: not this shape)
++                break
++            targets.append(x)
++            t = x
++        if len(targets) < 2:
++            return None
++        return None, len(targets), targets, 'computed run'
++
++    def rerun_jump(self, f, i):
++        """`jmp r` after a computed run that an earlier `jmp r` of this function enters (computed_run_jump),
++        with nothing from the run's first piece to this jump writing r: the same targets (libFLAC's loop
++        goes round through the register it came in by)."""
++        r = _FAM.get(i.ops[0][1])
++        for a, (reg, targets) in f.run_jumps.items():
++            if reg != r or a == i.addr:
++                continue
++            x = min(targets)
++            for _ in range(4096):
++                if x == i.addr:
++                    return None, len(targets), list(targets), 'computed run (again)'
++                j = self.dec.at(x)
++                if j is None or j.mn in ('jmp', 'call', 'ret', 'retn', 'int3', 'ud2') or _may_write(j, r):
++                    break
++                x = j.next
++        return None
++
+     def reg_jump_table(self, f, i, body_ends):
+         """`jmp reg` that is a switch: JUMP_TABLES names it, or the instruction before it is
+         `mov reg, [idx*4 + table]` (the table form, bound found as for `jmp [idx*4 + table]`) or
+@@ -507,7 +584,8 @@
+                     f.import_tails[a] = op[6]
+                 else:
+                     jt = self.jump_table(f, i, body_ends) if op[0] == 'm' else \
+-                        (self.reg_jump_table(f, i, body_ends) or self.copy_run_jump(f, i, body_ends)) \
++                        (self.reg_jump_table(f, i, body_ends) or self.copy_run_jump(f, i, body_ends) or
++                         self.computed_run_jump(f, i, body_ends) or self.rerun_jump(f, i)) \
+                         if op[0] == 'r' else None
+                     if jt and jt[3] != 'config' and op[0] == 'm' and all(t in known and t != entry for t in jt[2]):
+                         # a table of functions (also called through elsewhere): a tail call. A table
+@@ -519,6 +597,8 @@
+                         table, count, targets, how = jt
+                         f.jtables[a] = targets
+                         f.jt_how[a] = how
++                        if how == 'computed run':
++                            f.run_jumps[a] = (_FAM.get(op[1]), tuple(targets))
+                         if table is not None:   # (a copy run's jump has no table in memory)
+                             f.jt_info[a] = (table, count, how)
+                             self.table_ends.add(table + 4 * count)
+@@ -744,6 +824,134 @@
+     return ('m', op[3], op[4], op[5], op[6])
+ 
+ 
++_FAM = {'eax': 'a', 'ax': 'a', 'al': 'a', 'ah': 'a', 'ebx': 'b', 'bx': 'b', 'bl': 'b', 'bh': 'b',
++        'ecx': 'c', 'cx': 'c', 'cl': 'c', 'ch': 'c', 'edx': 'd', 'dx': 'd', 'dl': 'd', 'dh': 'd',
++        'esi': 'si', 'si': 'si', 'edi': 'di', 'di': 'di', 'ebp': 'bp', 'bp': 'bp', 'esp': 'sp', 'sp': 'sp'}
++_REG32 = {'eax', 'ebx', 'ecx', 'edx', 'esi', 'edi', 'ebp', 'esp'}
++# instructions that write registers their operands don't name (or more than their first operand)
++_IMPLICIT = {'cdq': 'd', 'cwd': 'd', 'cwde': 'a', 'cbw': 'a', 'lahf': 'a', 'xlatb': 'a', 'rdtsc': 'ad', 'cpuid': 'abcd',
++             'mul': 'ad', 'div': 'ad', 'idiv': 'ad', 'loop': 'c', 'loope': 'c', 'loopne': 'c', 'jecxz': '',
++             'cmpxchg': 'a', 'cmpxchg8b': 'ad', 'popal': 'abcd*', 'popaw': 'abcd*', 'leave': '*', 'enter': '*'}
++
++
++def _written(i):
++    """The register families an instruction may write: a set, or None for "any" (unknown instructions with
++    a register as their first operand write it; string instructions write esi, edi, ecx, eax)."""
++    m = i.mn.split()[-1]
++    if m in ('cmp', 'test', 'push', 'bt', 'nop', 'jmp', 'ret', 'retn') or m in COND_JUMPS and m not in _IMPLICIT:
++        return set()
++    if m == 'call' or i.mn != m and m[:4] in ('movs', 'stos', 'lods', 'scas', 'cmps'):
++        return None
++    out = set()
++    if m in _IMPLICIT:
++        if '*' in _IMPLICIT[m]:
++            return None
++        out |= {{'a': 'a', 'b': 'b', 'c': 'c', 'd': 'd'}[x] for x in _IMPLICIT[m]}
++    if m == 'imul' and len(i.ops) == 1:
++        out |= {'a', 'd'}
++    if m[:4] in ('movs', 'stos', 'lods', 'scas', 'cmps') and not any(o[0] == 'r' and o[1].startswith('xmm') for o in i.ops):
++        out |= {'si', 'di', 'c', 'a'}
++    if m == 'pop':
++        out.add('sp')
++    for k, o in enumerate(i.ops):
++        if o[0] == 'r' and (k == 0 or m in ('xchg', 'xadd')):
++            if o[1] not in _FAM:
++                continue                 # (a segment, x87, MMX or SSE register)
++            out.add(_FAM[o[1]])
++    return out
++
++
++def _may_write(i, fam):
++    w = _written(i)
++    return w is None or fam in w
++
++
++def _affine_block(insns):
++    """The 32-bit registers after a straight-line run of instructions, each as (k, m, sym, bound) = k + m * sym:
++    sym names one unknown (a register's value at the start, a masked value, anything not followed), None for a
++    constant; bound is the unknown's largest value when an `and` with a small mask made it. Follows mov, lea,
++    add, sub, inc, dec, neg, shl, `and r, mask`, `xor r, r`, and `call $+5` / `pop r` (the address the call
++    pushes). A register not in the result holds its starting value."""
++    st, stack, fresh = {}, [], [0]
++
++    def new(bound=None):
++        fresh[0] += 1
++        return (0, 1, ('v', fresh[0]), bound)
++
++    def get(fam):
++        if fam not in st:
++            st[fam] = (0, 1, ('start', fam), None)
++        return st[fam]
++
++    def add(x, y, sign=1):
++        if x is None or y is None:
++            return None
++        if x[2] is not None and y[2] is not None and x[2] != y[2]:
++            return None
++        m = x[1] * (x[2] is not None) + sign * y[1] * (y[2] is not None)
++        sym = x[2] if x[2] is not None else y[2]
++        bound = x[3] if x[2] is not None else y[3]
++        if m == 0:
++            sym = bound = None
++        return (x[0] + sign * y[0], m, sym, bound)
++
++    def scale(x, n):
++        return None if x is None else (x[0] * n, x[1] * n, x[2], x[3])
++
++    def val(o):
++        if o[0] == 'i':
++            return (o[1], 0, None, None)
++        if o[0] == 'r' and o[1] in _REG32:
++            return get(_FAM[o[1]])
++        return None
++
++    for i in insns:
++        m, ops = i.mn, i.ops
++        d = _FAM[ops[0][1]] if ops and ops[0][0] == 'r' and ops[0][1] in _REG32 else None
++        if m == 'call' and ops[0][0] == 'i' and ops[0][1] == i.next:
++            stack.append((i.next, 0, None, None))
++            continue
++        if m == 'push' and len(ops) == 1:
++            stack.append(val(ops[0]))
++            continue
++        if m == 'pop' and d:
++            st[d] = (stack.pop() if stack else None) or new()
++            continue
++        r = None
++        if d and m == 'mov':
++            r = val(ops[1])
++        elif d and m == 'lea':
++            o = ops[1]
++            r = (o[6] if o[6] < 0x80000000 else o[6] - 0x100000000, 0, None, None)
++            if o[3]:
++                r = add(r, get(_FAM[o[3]]) if o[3] in _REG32 else None)
++            if o[4]:
++                r = add(r, scale(get(_FAM[o[4]]) if o[4] in _REG32 else None, o[5]))
++        elif d and m in ('add', 'sub'):
++            r = add(get(d), val(ops[1]), 1 if m == 'add' else -1)
++        elif d and m in ('inc', 'dec'):
++            r = add(get(d), (1, 0, None, None), 1 if m == 'inc' else -1)
++        elif d and m == 'neg':
++            r = scale(get(d), -1)
++        elif d and m == 'shl' and len(ops) == 2 and ops[1][0] == 'i' and ops[1][1] < 8:
++            r = scale(get(d), 1 << ops[1][1])
++        elif d and m == 'and' and ops[1][0] == 'i' and 0 < ops[1][1] <= 0xff:
++            r = new(ops[1][1])
++        elif d and m == 'xor' and ops[1] == ops[0]:
++            r = (0, 0, None, None)
++        else:
++            w = _written(i)
++            for fam in (list(st) + ['a', 'b', 'c', 'd', 'si', 'di', 'bp', 'sp']) if w is None else w:
++                st[fam] = new()
++            if w is None or 'sp' in w or m in ('add', 'sub', 'lea', 'mov') and ops and ops[0][0] == 'r' and ops[0][1] == 'esp':
++                stack = []
++            continue
++        st[d] = r or new()
++        if d == 'sp':
++            stack = []
++    return st
++
++
+ def _same_reg(a, b):
+     fam = {'eax': 'a', 'ax': 'a', 'al': 'a', 'ah': 'a', 'ebx': 'b', 'bx': 'b', 'bl': 'b', 'bh': 'b',
+            'ecx': 'c', 'cx': 'c', 'cl': 'c', 'ch': 'c', 'edx': 'd', 'dx': 'd', 'dl': 'd', 'dh': 'd',
+--- a/tests/selftest/cases.s
++++ b/tests/selftest/cases.s
+@@ -1276,3 +1276,114 @@
+         emms
+ 2:      movd eax, mm0
+         ret
++# a jump into a run of one-byte copies whose count is masked, taken off a total, negated and added to the
++# run's end (AMD's memcpy aligns its destination so; copy_run_jump wants and / neg / add in a row)
++case_run_align:
++        cld
++        mov esi, offset S + 0x300
++        mov edi, offset R + 0x40
++        mov dword ptr [edi], 0
++        mov dword ptr [edi + 4], 0
++        mov ebx, 1000
++        mov ecx, 8
++        sub ecx, eax
++        and ecx, 7
++        sub ebx, ecx
++        neg ecx
++        add ecx, offset run_align_end
++        jmp ecx
++        nop
++        movsb
++        movsb
++        movsb
++        movsb
++        movsb
++        movsb
++        movsb
++        movsb
++run_align_end:
++        mov [R + 0], esi
++        mov [R + 4], edi
++        mov [R + 8], ebx
++        ret
++# a position-independent jump into an unrolled sum of 9-byte pieces, the last one 8 bytes (the shape of
++# libFLAC's ia32 routines: the entry is the address `call next; pop` gives, plus the distance to the run's end,
++# plus one, minus nine times the count), and the loop going round through the same register
++case_run_pic:
++        push ebp
++        push ebx
++        push edi
++        and eax, 3
++        inc eax                         # 1..4 pieces
++        cmp eax, 4
++        ja 1f                           # (never: the count is known only as "not above 4" from here on)
++        mov ebx, 2                      # two passes
++        mov edi, offset S + 0x90
++        neg eax
++        lea edx, [eax + eax * 8 + (run_pic_end - run_pic_eip)]
++        call run_pic_eip
++run_pic_eip:
++        pop eax
++        add edx, eax
++        inc edx
++        mov eax, offset S + 0x40
++        xor ebp, ebp
++        jmp edx
++        mov ecx, [eax + 12]
++        imul ecx, [edi - 16]
++        add ebp, ecx
++        mov ecx, [eax + 8]
++        imul ecx, [edi - 12]
++        add ebp, ecx
++        mov ecx, [eax + 4]
++        imul ecx, [edi - 8]
++        add ebp, ecx
++        mov ecx, [eax]
++        imul ecx, [edi - 4]
++        add ebp, ecx
++run_pic_end:
++        mov [edi], ebp
++        add edi, 4
++        dec ebx
++        jz 1f
++        xor ebp, ebp
++        jmp edx
++1:      mov eax, ebp
++        pop edi
++        pop ebx
++        pop ebp
++        ret
++# the same with the count masked just before (the constant folds into the end: the first target is a piece)
++case_run_pic_masked:
++        push ebp
++        push edi
++        and eax, 3
++        inc eax
++        mov edi, offset S + 0x90
++        neg eax
++        lea edx, [eax + eax * 8 + (run_picm_end - run_picm_eip)]
++        call run_picm_eip
++run_picm_eip:
++        pop eax
++        add edx, eax
++        inc edx
++        mov eax, offset S + 0x40
++        xor ebp, ebp
++        jmp edx
++        mov ecx, [eax + 12]
++        imul ecx, [edi - 16]
++        add ebp, ecx
++        mov ecx, [eax + 8]
++        imul ecx, [edi - 12]
++        add ebp, ecx
++        mov ecx, [eax + 4]
++        imul ecx, [edi - 8]
++        add ebp, ecx
++        mov ecx, [eax]
++        imul ecx, [edi - 4]
++        add ebp, ecx
++run_picm_end:
++        mov eax, ebp
++        pop edi
++        pop ebp
++        ret

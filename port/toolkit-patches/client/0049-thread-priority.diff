@@ -1,0 +1,182 @@
+runtime: SetThreadPriority keeps its value for GetThreadPriority and checks it as Windows does; option thread_priority (keep / apply / lower) says what the host does with it: per-thread nice values where the process may undo them (RLIMIT_NICE), SIMPLIFIED to no effect otherwise
+diff -ruN '--exclude=__pycache__' '--exclude=build' 03/toolkit/runtime/win32/sync.c 04/toolkit/runtime/win32/sync.c
+--- a/runtime/win32/sync.c
++++ b/runtime/win32/sync.c
+@@ -84,6 +84,8 @@
+     int suspended;                      /* its suspend count (CREATE_SUSPENDED: 1 before it starts) */
+     int suspend_wait;                   /* it waits for that count to reach 0 (before its start, or in
+                                            its own SuspendThread): under klock */
++    int priority;                       /* SetThreadPriority's value (0: THREAD_PRIORITY_NORMAL) */
++    int tid, nice_now;                  /* the host's thread id (0: not begun yet) and its nice value */
+     volatile int parked;                /* a process stop took it: it runs nothing any more (rt_stop_park) */
+     volatile int blocked;               /* it waits on a condition variable (rt_cond_wait) */
+ };
+@@ -151,12 +153,14 @@
+ }
+ int rt_cond_wait(pthread_cond_t *cv, pthread_mutex_t *m) { return rt_cond_timedwait(cv, m, NULL); }
+ 
++static void prio_thread_begins(Thread *t);
+ /* a thread of the program begins on the calling host thread (thread_main, the console control
+    thread): it is in the runtime until it enters the program's code (guest_callv) */
+ static void thread_begins(Thread *t)
+ {
+     rt_depth = 1;
+     rt_self = t;
++    prio_thread_begins(t);
+ }
+ 
+ static int signalled_locked(uint32_t h, CPU *self)
+@@ -741,10 +745,140 @@
+     pthread_exit(NULL);
+ }
+ 
++/* THREAD PRIORITY. SetThreadPriority keeps its value for GetThreadPriority (a new thread starts at
++   THREAD_PRIORITY_NORMAL). What the host does with it is the option thread_priority
++   (PORT_THREAD_PRIORITY; "apply" unless the port says otherwise):
++     keep   nothing. SIMPLIFIED: the value has no effect.
++     apply  the value becomes the thread's nice value (Linux keeps one per thread: setpriority with the
++            thread's id), relative to the process's own: time critical -15, highest -10, above normal -5,
++            normal 0, below normal +5, lowest +10, idle = 19. Only where the host lets the process undo
++            it: a process without privilege may raise a nice value freely but lower it only down to
++            20 - RLIMIT_NICE, so with the usual limit of 0 a thread once lowered could never come back to
++            normal, and a thread made by it would start as low. There, nothing is applied (SIMPLIFIED:
++            no effect; one log line says so). Where the limit allows the normal value, every value is
++            applied, values above normal as far as the limit goes.
++     lower  as apply; and where the limit does not allow it, values below normal are applied all the
++            same, for good: such a thread stays at the lowest value it was ever given, and so do the
++            threads it makes (the host's rule), whatever SetThreadPriority says later. For trying out
++            what an idle-priority thread costs when it competes as an equal.
++   Real-time scheduling classes need privilege as well and are not used. */
++#ifndef PORT_THREAD_PRIORITY
++#define PORT_THREAD_PRIORITY "apply"
++#endif
++#include <strings.h>
++#ifndef _WIN32
++#include <sys/resource.h>
++#endif
++#include "options.h"
++static Thread *thread_of(uint32_t h);   /* (the thread a handle names: below, with SuspendThread) */
++static int prio_mode = -1;              /* 0 keep, 1 apply, 2 lower; -1: not read yet */
++static int prio_used;                   /* a priority other than normal was set */
++static int nice_base, nice_floor = 20;  /* the process's nice value; the lowest it may set (20: none) */
++
++static void prio_init(void)
++{
++    const char *m = option_str("thread_priority", PORT_THREAD_PRIORITY);
++    int mode = !strcasecmp(m, "keep") ? 0 : !strcasecmp(m, "lower") ? 2 : 1;
++#ifdef _WIN32
++    mode = 0;
++#else
++    struct rlimit rl;
++    errno = 0;
++    nice_base = getpriority(PRIO_PROCESS, 0);
++    if (geteuid() == 0)
++        nice_floor = -20;
++    else if (getrlimit(RLIMIT_NICE, &rl) == 0)
++        nice_floor = rl.rlim_cur >= 40 ? -20 : 20 - (int)rl.rlim_cur;
++    if (mode && nice_base < nice_floor)
++        LOG(LOG_ALWAYS, "thread priorities: the host lets this process lower a thread's priority but not raise it "
++            "again (nice %d, RLIMIT_NICE allows %d and up): %s", nice_base, nice_floor, mode == 2 ?
++            "option thread_priority = lower: values below normal are applied for good, the others not" :
++            "SetThreadPriority keeps its value and changes nothing (SIMPLIFIED)");
++#endif
++    __atomic_store_n(&prio_mode, mode, __ATOMIC_RELEASE);
++}
++
++/* the nice value a priority stands for */
++static int prio_nice(int p)
++{
++    int n = p >= 15 ? nice_base - 15 : p == 2 ? nice_base - 10 : p == 1 ? nice_base - 5 : p == 0 ? nice_base :
++            p == -1 ? nice_base + 5 : p == -2 ? nice_base + 10 : 19;
++    return n < -20 ? -20 : n > 19 ? 19 : n;
++}
++
++/* the host side of t's priority (its host thread has begun) */
++static void prio_apply(Thread *t)
++{
++#ifndef _WIN32
++    int mode = __atomic_load_n(&prio_mode, __ATOMIC_ACQUIRE), tid = __atomic_load_n(&t->tid, __ATOMIC_ACQUIRE);
++    if (mode <= 0 || !tid)
++        return;
++    int want = prio_nice(__atomic_load_n(&t->priority, __ATOMIC_ACQUIRE)), set = want;
++    if (nice_base >= nice_floor) {
++        if (set < nice_floor)
++            set = nice_floor;           /* (as far above normal as the host allows) */
++    } else if (mode == 2) {
++        if (set < t->nice_now)
++            set = t->nice_now;          /* (cannot come back up) */
++    } else
++        return;
++    if (set != t->nice_now && setpriority(PRIO_PROCESS, (id_t)tid, set) == 0)
++        t->nice_now = set;
++    LOG(LOG_THREAD, "thread priority %d (tid %d): nice %d wanted, %d now", t->priority, tid, want, t->nice_now);
++#else
++    (void)t;
++#endif
++}
++
++/* a thread's start on its host thread: its host id; a new host thread has its maker's nice value,
++   a new Windows thread the normal priority */
++static void prio_thread_begins(Thread *t)
++{
++#ifndef _WIN32
++    t->nice_now = __atomic_load_n(&prio_used, __ATOMIC_RELAXED) ? getpriority(PRIO_PROCESS, 0) : nice_base;
++    __atomic_store_n(&t->tid, (int)syscall(SYS_gettid), __ATOMIC_RELEASE);
++    if (__atomic_load_n(&prio_used, __ATOMIC_RELAXED))
++        prio_apply(t);
++#else
++    (void)t;
++#endif
++}
++
+ API(KERNEL32, SetThreadPriority, 2)
+ {
+-    LOG(LOG_THREAD, "SetThreadPriority(%x, %d)", ARG(0), (int)ARG(1));
+-    return 1;
++    int p = (int)ARG(1);
++    /* the values a process outside the real-time class may set, as Windows checks them */
++    if (!(p == 15 || p == -15 || (p >= -2 && p <= 2))) {
++        set_last_error(87);
++        return 0;
++    }
++    pthread_mutex_lock(&klock);
++    if (prio_mode < 0)
++        prio_init();
++    Thread *t = thread_of(ARG(0));
++    if (t) {
++        __atomic_store_n(&t->priority, p, __ATOMIC_RELEASE);
++        if (p)
++            __atomic_store_n(&prio_used, 1, __ATOMIC_RELAXED);
++        if (prio_used)
++            prio_apply(t);
++    }
++    pthread_mutex_unlock(&klock);
++    LOG(LOG_THREAD, "SetThreadPriority(%x, %d)%s", ARG(0), p, t ? "" : ": not a thread");
++    if (!t)
++        set_last_error(6);
++    return t != NULL;
++}
++
++API(KERNEL32, GetThreadPriority, 1)
++{
++    pthread_mutex_lock(&klock);
++    Thread *t = thread_of(ARG(0));
++    uint32_t p = t ? (uint32_t)t->priority : 0x7fffffffu;   /* THREAD_PRIORITY_ERROR_RETURN */
++    pthread_mutex_unlock(&klock);
++    if (!t)
++        set_last_error(6);
++    return p;
+ }
+ 
+ API(KERNEL32, Sleep, 1)
+diff -ruN '--exclude=__pycache__' '--exclude=build' 03/toolkit/runtime/win32/winmisc.c 04/toolkit/runtime/win32/winmisc.c
+--- a/runtime/win32/winmisc.c
++++ b/runtime/win32/winmisc.c
+@@ -49,7 +49,6 @@
+ API(GDI32, SetDIBitsToDevice, 12) { return ARG(8); }    /* the lines asked for */
+ 
+ /* ------------------------------------------------------------------ KERNEL32 */
+-API(KERNEL32, GetThreadPriority, 1) { return 0; }
+ API(KERNEL32, GetProcessVersion, 1) { return 0x00040000u; }  /* a 4.0 program */
+ /* a crash handler's tools: not available */
+ API(KERNEL32, GetThreadContext, 2) { set_last_error(5); return 0; }

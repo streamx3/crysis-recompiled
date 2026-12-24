@@ -1,0 +1,36 @@
+# g01: exploration with the merged binary. Wait through load and intro, pictures every 10 s from 190 s,
+# then absolute pointer moves (xrel/yrel), keys W and Space, Escape.
+wait 190
+shot g01-190
+wait 10
+shot g01-200
+wait 10
+shot g01-210
+wait 10
+shot g01-220
+wait 10
+shot g01-230
+wait 10
+shot g01-240
+move 640 400 5
+move 1000 400 30
+wait 1
+shot g01-look-right
+move 1000 700 30
+wait 1
+shot g01-look-down
+key W 3000
+shot g01-after-w
+key Space
+wait 2
+shot g01-after-space
+wait 10
+shot g01-260
+wait 10
+shot g01-270
+key Escape
+wait 3
+shot g01-escape
+key Escape
+wait 3
+shot g01-escape-back

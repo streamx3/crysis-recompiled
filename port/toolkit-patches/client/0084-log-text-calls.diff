@@ -1,0 +1,338 @@
+Measurement: --log text records the code pages, flags and callers of the program's text conversions (textlog.c).
+--- a/runtime/win32/kernel32.c
++++ b/runtime/win32/kernel32.c
+@@ -613,6 +613,14 @@
+     }
+ }
+ 
++/* (port/client/textpad, measurement) --log text: textlog.c */
++void text_call(const char *fn, uint32_t cp, uint32_t flags, uint32_t caller, uint32_t src, int32_t n, int wide,
++               uint32_t cap, uint32_t ret, uint32_t err);
++#ifndef RETADDR
++#define RETADDR R32(c->esp)   /* the caller's return address */
++#endif
++void text_query(const char *fn, uint32_t cp, uint32_t caller, uint32_t ret);
++
+ /* Windows-1252 bytes 0x80-0x9f */
+ static const uint16_t cp1252_hi[32] = {
+     0x20ac, 0x0081, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039,
+@@ -628,8 +636,16 @@
+     return '?';
+ }
+ 
++static uint32_t MultiByteToWideChar_impl(CPU *c);
+ API(KERNEL32, MultiByteToWideChar, 6)
+ {
++    uint32_t r = MultiByteToWideChar_impl(c);
++    text_call("MultiByteToWideChar", ARG(0), ARG(1), RETADDR, ARG(2), (int32_t)ARG(3), 0, ARG(5), r, get_last_error());
++    return r;
++}
++
++static uint32_t MultiByteToWideChar_impl(CPU *c)
++{
+     uint32_t src = ARG(2), dst = ARG(4), cap = ARG(5);
+     int32_t n = (int32_t)ARG(3);
+     if (!src || !n) { set_last_error(87); return 0; }   /* ERROR_INVALID_PARAMETER, as Windows (HT2 0x50b500) */
+@@ -644,8 +660,16 @@
+     return n;
+ }
+ 
++static uint32_t WideCharToMultiByte_impl(CPU *c);
+ API(KERNEL32, WideCharToMultiByte, 8)
+ {
++    uint32_t r = WideCharToMultiByte_impl(c);
++    text_call("WideCharToMultiByte", ARG(0), ARG(1) | (ARG(6) ? 0x10000u : 0) | (ARG(7) ? 0x20000u : 0), RETADDR, ARG(2), (int32_t)ARG(3), 1, ARG(5), r, get_last_error());
++    return r;
++}
++
++static uint32_t WideCharToMultiByte_impl(CPU *c)
++{
+     uint32_t src = ARG(2), dst = ARG(4), cap = ARG(5);
+     int32_t n = (int32_t)ARG(3);
+     if (!src || !n) { set_last_error(87); return 0; }   /* ERROR_INVALID_PARAMETER, as Windows */
+@@ -659,11 +683,19 @@
+     return n;
+ }
+ 
+-API(KERNEL32, GetACP, 0) { return 1252; }
+-API(KERNEL32, GetOEMCP, 0) { return 437; }
++API(KERNEL32, GetACP, 0) { text_query("GetACP", 0, RETADDR, 1252); return 1252; }
++API(KERNEL32, GetOEMCP, 0) { text_query("GetOEMCP", 0, RETADDR, 437); return 437; }
+ 
++static uint32_t GetCPInfo_impl(CPU *c);
+ API(KERNEL32, GetCPInfo, 2)
+ {
++    uint32_t r = GetCPInfo_impl(c);
++    text_query("GetCPInfo", ARG(0), RETADDR, r);
++    return r;
++}
++
++static uint32_t GetCPInfo_impl(CPU *c)
++{
+     uint32_t p = ARG(1);
+     memset(gptr(p), 0, 20);
+     W32(p, 1);
+@@ -691,8 +723,16 @@
+     return f;
+ }
+ 
++static uint32_t GetStringTypeA_impl(CPU *c);
+ API(KERNEL32, GetStringTypeA, 5)
+ {
++    uint32_t r = GetStringTypeA_impl(c);
++    text_call("GetStringTypeA", ARG(0), ARG(1), RETADDR, ARG(2), (int32_t)ARG(3), 0, 0, r, 0);
++    return r;
++}
++
++static uint32_t GetStringTypeA_impl(CPU *c)
++{
+     uint32_t type = ARG(1), src = ARG(2), out = ARG(4);
+     int32_t n = (int32_t)ARG(3);
+     if (n < 0) n = strlen(gptr(src)) + 1;
+@@ -701,8 +741,16 @@
+     return 1;
+ }
+ 
++static uint32_t GetStringTypeW_impl(CPU *c);
+ API(KERNEL32, GetStringTypeW, 4)
+ {
++    uint32_t r = GetStringTypeW_impl(c);
++    text_call("GetStringTypeW", 0, ARG(0), RETADDR, ARG(1), (int32_t)ARG(2), 1, 0, r, 0);
++    return r;
++}
++
++static uint32_t GetStringTypeW_impl(CPU *c)
++{
+     uint32_t type = ARG(0), src = ARG(1), out = ARG(3);
+     int32_t n = (int32_t)ARG(2);
+     if (n < 0) { n = 0; while (R16(src + 2 * n)) n++; n++; }
+@@ -721,8 +769,16 @@
+     return ch;
+ }
+ 
++static uint32_t LCMapStringA_impl(CPU *c);
+ API(KERNEL32, LCMapStringA, 6)
+ {
++    uint32_t r = LCMapStringA_impl(c);
++    text_call("LCMapStringA", ARG(0), ARG(1), RETADDR, ARG(2), (int32_t)ARG(3), 0, ARG(5), r, get_last_error());
++    return r;
++}
++
++static uint32_t LCMapStringA_impl(CPU *c)
++{
+     uint32_t flags = ARG(1), src = ARG(2), dst = ARG(4), cap = ARG(5);
+     int32_t n = (int32_t)ARG(3);
+     if (n < 0) n = strlen(gptr(src)) + 1;
+@@ -735,8 +791,16 @@
+     return n;
+ }
+ 
++static uint32_t LCMapStringW_impl(CPU *c);
+ API(KERNEL32, LCMapStringW, 6)
+ {
++    uint32_t r = LCMapStringW_impl(c);
++    text_call("LCMapStringW", ARG(0), ARG(1), RETADDR, ARG(2), (int32_t)ARG(3), 1, ARG(5), r, get_last_error());
++    return r;
++}
++
++static uint32_t LCMapStringW_impl(CPU *c)
++{
+     uint32_t flags = ARG(1), src = ARG(2), dst = ARG(4), cap = ARG(5);
+     int32_t n = (int32_t)ARG(3);
+     if (n < 0) { n = 0; while (R16(src + 2 * n)) n++; n++; }
+--- a/runtime/win32/kernel32x.c
++++ b/runtime/win32/kernel32x.c
+@@ -593,8 +593,19 @@
+ API(KERNEL32, GetThreadLocale, 0) { return 0x409; }
+ API(KERNEL32, ConvertDefaultLocale, 1) { return 0x409; }
+ API(KERNEL32, IsValidLocale, 2) { return 1; }
+-API(KERNEL32, IsValidCodePage, 1) { return ARG(0) == 1252 || ARG(0) == 437 || ARG(0) == 65001 || ARG(0) == 850; }
+-API(KERNEL32, IsDBCSLeadByte, 1) { return 0; }
++#ifndef RETADDR
++#define RETADDR R32(c->esp)   /* the caller's return address */
++#endif
++void text_query(const char *fn, uint32_t cp, uint32_t caller, uint32_t ret);   /* (port/client/textpad, measurement) */
++void text_call(const char *fn, uint32_t cp, uint32_t flags, uint32_t caller, uint32_t src, int32_t n, int wide,
++               uint32_t cap, uint32_t ret, uint32_t err);
++API(KERNEL32, IsValidCodePage, 1)
++{
++    uint32_t r = ARG(0) == 1252 || ARG(0) == 437 || ARG(0) == 65001 || ARG(0) == 850;
++    text_query("IsValidCodePage", ARG(0), RETADDR, r);
++    return r;
++}
++API(KERNEL32, IsDBCSLeadByte, 1) { text_query("IsDBCSLeadByte", ARG(0), RETADDR, 0); return 0; }
+ API(KERNEL32, IsDBCSLeadByteEx, 2) { return 0; }
+ 
+ static const char *locale_info(uint32_t type)
+@@ -672,13 +683,29 @@
+     return la == lb ? 2 : la < lb ? 1 : 3;     /* CSTR_LESS_THAN / EQUAL / GREATER_THAN */
+ }
+ 
++static uint32_t CompareStringA_impl(CPU *c);
+ API(KERNEL32, CompareStringA, 6)
+ {
++    uint32_t r = CompareStringA_impl(c);
++    text_call("CompareStringA", ARG(0), ARG(1), RETADDR, ARG(2), (int32_t)ARG(3), 0, 0, r, 0);
++    return r;
++}
++
++static uint32_t CompareStringA_impl(CPU *c)
++{
+     return cmp_strings(gstr(ARG(2)), (int)ARG(3), gstr(ARG(4)), (int)ARG(5), ARG(1));
+ }
+ 
++static uint32_t CompareStringW_impl(CPU *c);
+ API(KERNEL32, CompareStringW, 6)
+ {
++    uint32_t r = CompareStringW_impl(c);
++    text_call("CompareStringW", ARG(0), ARG(1), RETADDR, ARG(2), (int32_t)ARG(3), 1, 0, r, 0);
++    return r;
++}
++
++static uint32_t CompareStringW_impl(CPU *c)
++{
+     char a[2048], b[2048];
+     int na = (int)ARG(3), nb = (int)ARG(5);
+     gwstr(ARG(2), a, sizeof a);
+@@ -688,8 +715,16 @@
+     return cmp_strings(a, -1, b, -1, ARG(1));
+ }
+ 
++static uint32_t GetStringTypeExA_impl(CPU *c);
+ API(KERNEL32, GetStringTypeExA, 5)
+ {
++    uint32_t r = GetStringTypeExA_impl(c);
++    text_call("GetStringTypeExA", ARG(0), ARG(1), RETADDR, ARG(2), (int32_t)ARG(3), 0, 0, r, 0);
++    return r;
++}
++
++static uint32_t GetStringTypeExA_impl(CPU *c)
++{
+     /* CT_CTYPE1 classes of each character */
+     const char *s = gstr(ARG(2));
+     int n = (int)ARG(3);
+--- a/runtime/win32/main.c
++++ b/runtime/win32/main.c
+@@ -1822,7 +1822,7 @@
+             static const struct { const char *n; unsigned m; } cats[] = {
+                 {"api", LOG_API}, {"file", LOG_FILE}, {"d3d", LOG_D3D}, {"ddraw", LOG_DDRAW},
+                 {"sound", LOG_SOUND}, {"input", LOG_INPUT}, {"win", LOG_WIN}, {"mem", LOG_MEM},
+-                {"thread", LOG_THREAD}, {"reg", LOG_REG}, {"draw", LOG_DRAW}, {"all", 0xffffu}};
++                {"thread", LOG_THREAD}, {"reg", LOG_REG}, {"draw", LOG_DRAW}, {"text", 2048u /* textlog.c */}, {"all", 0xffffu}};
+             char tmp[256];
+             snprintf(tmp, sizeof tmp, "%s", v);
+             for (char *t = strtok(tmp, ","); t; t = strtok(NULL, ","))
+--- a/runtime/win32/textlog.c
++++ b/runtime/win32/textlog.c
+@@ -0,0 +1,111 @@
++/* textlog.c (port/client/textpad, measurement): --log text records which code pages, flags and callers the
++   program's text conversions use. Each distinct (function, code page, flags, caller) is logged in full the first
++   3 times it is seen; every call whose input holds a byte >= 0x80 (or a UTF-16 unit >= 0x80) is logged in full up
++   to 3000 such lines; and every 20 s (checked at a call) the table of all keys with their counts is logged.
++   Off (one test of log_mask) unless --log text is given. */
++#define _GNU_SOURCE
++#include <pthread.h>
++#include <stdio.h>
++#include <string.h>
++#include <time.h>
++#include "runtime.h"
++#include "image.h"
++
++#define LOG_TEXT 2048u
++typedef struct { const char *fn; uint32_t cp, flags, caller; unsigned long n, nonascii, fails; } TextKey;
++static TextKey keys[1024];
++static int nkeys;
++static unsigned long full_lines;
++static double next_dump;
++static pthread_mutex_t text_lock = PTHREAD_MUTEX_INITIALIZER;
++
++static double now_s(void)
++{
++    struct timespec t;
++    clock_gettime(CLOCK_MONOTONIC, &t);
++    return t.tv_sec + t.tv_nsec * 1e-9;
++}
++
++static const char *mod_of(uint32_t a, uint32_t *off)
++{
++    const ModuleEntry *m = module_at(a);
++    *off = m ? a - m->base : a;
++    return m ? m->name : "?";
++}
++
++static void dump_locked(void)
++{
++    logmsg(LOG_TEXT, "text: table of %d keys", nkeys);
++    for (int i = 0; i < nkeys; i++) {
++        uint32_t off;
++        const char *m = mod_of(keys[i].caller, &off);
++        logmsg(LOG_TEXT, "text:   %-20s cp %5u flags %#06x caller %08x (%s+%x): %lu calls, %lu non-ASCII, %lu failed",
++               keys[i].fn, keys[i].cp, keys[i].flags, keys[i].caller, m, off, keys[i].n, keys[i].nonascii, keys[i].fails);
++    }
++}
++
++/* one call: fn, code page and flags as passed, the caller, the input (wide: UTF-16 units) with its count as
++   passed (-1: to the terminator), the output capacity, the result and the last error */
++void text_call(const char *fn, uint32_t cp, uint32_t flags, uint32_t caller, uint32_t src, int32_t n, int wide,
++               uint32_t cap, uint32_t ret, uint32_t err)
++{
++    if (!(log_mask & LOG_TEXT))
++        return;
++    int len = 0, hi = 0;
++    char hex[5 * 48 + 8] = "";
++    if (src) {
++        int lim = n < 0 ? 4096 : n;
++        for (len = 0; len < lim; len++) {
++            uint32_t v = wide ? R16(src + 2 * len) : R8(src + len);
++            if (n < 0 && !v) break;
++            if (v >= 0x80) hi = 1;
++        }
++        int o = 0;
++        for (int i = 0; i < len && i < 48; i++)
++            o += snprintf(hex + o, sizeof hex - o, wide ? "%04x " : "%02x ", wide ? R16(src + 2 * i) : R8(src + i));
++        if (len > 48) snprintf(hex + o, sizeof hex - o, "...");
++    }
++    pthread_mutex_lock(&text_lock);
++    int k;
++    for (k = 0; k < nkeys; k++)
++        if (keys[k].fn == fn && keys[k].cp == cp && keys[k].flags == flags && keys[k].caller == caller)
++            break;
++    if (k == nkeys && nkeys < (int)(sizeof keys / sizeof *keys))
++        keys[nkeys++] = (TextKey){fn, cp, flags, caller, 0, 0, 0};
++    unsigned long seen = 0;
++    if (k < nkeys) {
++        seen = keys[k].n++;
++        keys[k].nonascii += hi;
++        keys[k].fails += ret == 0;
++    }
++    if (seen < 3 || (hi && full_lines < 3000)) {
++        uint32_t off;
++        const char *m = mod_of(caller, &off);
++        full_lines += hi;
++        char e[24] = "";
++        if (!ret) snprintf(e, sizeof e, " (error %u)", err);
++        logmsg(LOG_TEXT, "text: %s(cp %u, flags %#x, n %d [%d], cap %u) -> %u%s from %08x (%s+%x)%s: %s", fn, cp, flags,
++               n, len, cap, ret, e, caller, m, off, hi ? " NONASCII" : "", hex);
++        if (src && !wide && len) {
++            char s[100];
++            int j = 0;
++            for (int i = 0; i < len && j < 96; i++) { int b = R8(src + i); s[j++] = b >= 0x20 && b < 0x7f ? b : '.'; }
++            s[j] = 0;
++            logmsg(LOG_TEXT, "text:     \"%s\"", s);
++        }
++    }
++    double t = now_s();
++    if (t >= next_dump) {
++        if (next_dump) dump_locked();
++        next_dump = t + 20;
++    }
++    pthread_mutex_unlock(&text_lock);
++}
++
++/* a call with no string (GetACP, IsValidCodePage ...): counted under its key, first 3 logged */
++void text_query(const char *fn, uint32_t cp, uint32_t caller, uint32_t ret)
++{
++    if (!(log_mask & LOG_TEXT))
++        return;
++    text_call(fn, cp, 0, caller, 0, 0, 0, 0, ret, ret ? 0 : get_last_error());
++}

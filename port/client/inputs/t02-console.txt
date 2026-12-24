@@ -1,0 +1,20 @@
+# I1: the console by its key (` / ~, the key left of 1), a harmless command whose effect reaches Game.log
+wait 12
+move 640 400
+wait 0.5
+key Grave
+wait 1.5
+shot 10-console-open
+type cl_fov
+key Return
+wait 0.5
+type cl_fov 61
+key Return
+wait 0.5
+type cl_fov
+key Return
+wait 1
+shot 11-console-typed
+key Grave
+wait 1.5
+shot 12-console-closed

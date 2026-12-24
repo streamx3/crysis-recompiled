@@ -1,0 +1,35 @@
+Translator: CODE_SECTION_POINTERS may be a list of module file names, so that a module that keeps its tables in its code section (Microsoft's d3dx9_34.dll) can share a build with modules that must be searched as before; True still means every module. Checked by tests/text-switch (CSP=...) and by re-translating both D3DX variants: no generated file changes.
+diff -ruN '--exclude=__pycache__' translator/recomp.py ../toolkit/translator/recomp.py
+--- a/translator/recomp.py
++++ b/translator/recomp.py
+@@ -372,7 +372,20 @@
+     # is known only once the code is: those no instruction holds and no switch table lists. Their
+     # targets are candidates like those from data sections (a target that is itself a relocated
+     # word is a table, not code), and discovery runs again until nothing new turns up.
+-    if getattr(cfg, 'CODE_SECTION_POINTERS', False):
++    csp = getattr(cfg, 'CODE_SECTION_POINTERS', False)
++    if csp:
++        # True: every module. A list of module file names: those modules only, so that one module
++        # that keeps its tables in its code section (Microsoft's d3dx9_34.dll) can be translated with
++        # a game's own modules without changing how those are searched (any case: Windows names).
++        if csp is True:
++            csp_mods = mods
++        else:
++            wanted = set(x.lower() for x in csp)
++            unknown = wanted - set(m.name.lower() for m in mods)
++            if unknown:
++                sys.exit('CODE_SECTION_POINTERS: no module %s (the build has %s)' % (
++                    ', '.join(sorted(unknown)), ', '.join(sorted(m.name for m in mods))))
++            csp_mods = [m for m in mods if m.name.lower() in wanted]
+         all_fixups = set(a for m in mods for a in m.fixups)
+         tried = set()
+         for _ in range(8):
+@@ -389,7 +402,7 @@
+                         return True
+                 return False
+             more = set()
+-            for m in mods:
++            for m in csp_mods:
+                 for a in m.fixups:
+                     if not img.in_text(a) or a in tables or in_insn(a):
+                         continue

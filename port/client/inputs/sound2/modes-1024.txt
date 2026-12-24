@@ -1,0 +1,43 @@
+# I3: open OPTIONS > SYSTEM SETTINGS > GRAPHICS > VIDEO MODE (back-buffer pixels of a 1024x768 game), see the whole list
+until_frames 400
+wait 3
+shot 49-menu
+wait 1
+move 119 520
+wait 1
+click
+wait 3
+move 230 366
+wait 1
+click
+wait 3
+move 783 212
+wait 1
+click
+wait 3
+shot 50-graphics
+wait 1
+move 795 274
+wait 1
+click
+wait 2
+shot 51-video-mode-list
+wait 1
+move 877 297
+wait 0.5
+down
+wait 0.3
+move 877 470 20
+wait 0.3
+up
+wait 1
+shot 52-list-dragged-half
+wait 1
+move 877 470
+down
+wait 0.3
+move 877 660 20
+wait 0.3
+up
+wait 1
+shot 53-list-dragged-end

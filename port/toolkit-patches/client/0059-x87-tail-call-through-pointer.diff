@@ -1,0 +1,151 @@
+translator: a function whose call through a pointer is in tail position passes the callee's x87 stack effect on (Crysis' Cry3DEngine 0x300b7d10 returns a virtual call's float: FATAL x87 depth at its first level frame); direct callers of such functions check the effect; self-test case_fpu_tail_icall
+--- a/translator/codegen.py
++++ b/translator/codegen.py
+@@ -767,6 +767,8 @@
+                 op = i.ops[0]
+                 if op[0] == 'i':
+                     callfx[a] = 0 if op[1] in P.noreturn else delta.get(op[1])
++                    if op[1] in P.fpu_pass_funcs:
++                        check.add(a)        # (its effect is its callee's through a pointer: checked)
+                 elif op[0] == 'm' and op[3] is None and op[4] is None and P.iat_name(op[6]):
+                     callfx[a] = 0
+                 else:
+@@ -791,6 +793,35 @@
+                 ex.append(('out', f.fall_tails[a]))
+             exits[a] = ex
+         self.fpu_uses = uses
++        # A CALL THROUGH A POINTER IN TAIL POSITION (port/client/level): the instructions after it up to a `ret` touch
++        # neither the x87 stack nor call anything, so the function returns whatever the callee left on the stack
++        # (MSVC's `return m_p->GetF(x);`: a float in ST0). Nothing in this function shows the callee's effect, so it
++        # cannot be assumed 0 and checked (Crysis' Cry3DEngine 0x300b7d10 stopped there in a level): the function
++        # passes it on. Its locals are spilled before the call as for any call; after it, the callee's effect is
++        # read from c->ftop (fpass) and given on at that `ret`. Direct callers of such a function check its effect
++        # (P.fpu_pass_funcs). Functions keeping the stack in the record pass it on anyway.
++        tail_sites, tail_rets = set(), set()
++        for a in check:
++            b, chain_ok = a, False
++            for _ in range(8):
++                nx = self.succ.get(b, [])
++                if len(nx) != 1:
++                    break
++                b = nx[0]
++                if evs.get(b) or b in callfx or b in f.tails or b in f.import_tails or b in f.indirect_jumps:
++                    break
++                mb = split_prefix(f.insns[b].mn)[1]
++                if mb in ('ret', 'retn'):
++                    chain_ok = True
++                    break
++                if mb.startswith('j') or mb in ('call', 'loop', 'loope', 'loopne', 'jecxz'):
++                    break
++            if chain_ok:
++                tail_sites.add(a)
++                tail_rets.add(b)
++        self.fpu_tail_sites = tail_sites
++        self.fpu_tail_rets = tail_rets
++        check -= tail_sites
+         # depths from the entry
+         depth = {f.entry: 0}
+         work = [f.entry]
+@@ -890,8 +921,12 @@
+                 post = ['    %s;' % x for x in fpustack.reload(after)]
+                 if a in self.fpu_check:
+                     post.append('    if (c->ftop != ((ft0 - %d) & 7)) fpu_depth_fail(c, %s);' % (after, hx(a)))
++                elif a in self.fpu_tail_sites:
++                    post.append('    fpass = (ft0 - %d - c->ftop) & 7;   /* (the callee\'s effect, passed on at the ret) */' % after)
+             elif leaves:
+                 pre = ['    %s;' % x for x in fpustack.spill(d)]
++                if a in self.fpu_tail_rets:
++                    pre.append('    c->ftop = (c->ftop - fpass) & 7;')
+             if a in self.fpu_callfx:
+                 # the reload goes right after the call, before a fall-through goto
+                 k = len(new)
+@@ -901,9 +936,12 @@
+                 post = []
+             body[s:e] = [''] * (e - s)
+             body[s] = '\n'.join(pre + new + post)
+-        return ['    const uint32_t ft0 = c->ftop;',
+-                '    f80 %s;' % ', '.join('s%d = 0' % p for p in range(1, maxd + 1))] if maxd else \
+-               ['    const uint32_t ft0 = c->ftop;']
++        decl = ['    const uint32_t ft0 = c->ftop;']
++        if maxd:
++            decl.append('    f80 %s;' % ', '.join('s%d = 0' % p for p in range(1, maxd + 1)))
++        if self.fpu_tail_sites:
++            decl.append('    uint32_t fpass = 0;')
++        return decl
+ 
+     def fpu_split_depths(self, lines, d):
+         """the instruction's lines, each rewritten at the depth reached by the lines before it"""
+@@ -1974,6 +2012,7 @@
+         self.entry_flags = {}               # function -> flags it reads from its caller
+         self.fpu_delta = {}                 # function -> x87 stack effect (tools/fpustack.py)
+         self.fpu_final = False              # generation (True) or the effects fixpoint
++        self.fpu_pass_funcs = set()         # functions passing on a tail call's x87 effect (fpu_plan)
+         self.ret_flags = {}                 # function -> flags its callers read after it returns
+         self.mem_overrides = {}             # insn address -> name of a runtime-set operand address
+         self.frame_steps = {}               # insn address -> kind of per-frame step (builds/*.py FRAME_STEPS)
+@@ -2056,6 +2095,26 @@
+                 if not spread:
+                     break
+         self.fpu_delta = {e: v for e, v in self.fpu_delta.items() if v is not None}
++        # functions that pass on a callee's x87 effect (a call through a pointer in tail position), and those that
++        # jump to one in tail position: their direct callers check the effect at run time
++        # (a direct call to such a function in tail position is a tail site in turn: until nothing changes)
++        passf = set()
++        for rnd in range(20):
++            self.fpu_pass_funcs = passf
++            for g in gens.values():
++                g.fpu_plan(g.fpu_body)
++            new = {e for e, g in gens.items() if getattr(g, 'fpu_tail_sites', None)}
++            while True:
++                more = {e for e, g in gens.items() if e not in new and
++                        any(t in new for t in list(g.f.tails.values()) + [x for ts in g.f.jt_tails.values() for x in ts])}
++                if not more:
++                    break
++                new |= more
++            if new == passf:
++                break
++            passf = new
++        self.fpu_pass_funcs = passf
++        log('  x87 stack: %d functions pass on the effect of a call through a pointer in tail position' % len(passf))
+         self.fpu_final = True
+         n = sum(1 for g in gens.values() if g.fpu_uses)
+         k = sum(1 for e, g in gens.items() if g.fpu_uses and g.fpu_plan(g.fpu_body) is not None)
+--- a/tests/selftest/cases.s
++++ b/tests/selftest/cases.s
+@@ -1757,3 +1757,36 @@
+         xlatb
+         mov [R + 4], eax
+         ret
++
++# ---------------------------------------------------------------- crysis port: x87 effect of a tail call through a pointer
++# A function that only forwards what a callee it reaches through a pointer returns (MSVC's `return m_p->Get(x);`
++# for a float: the value stays in ST0) passes the callee's x87 stack effect on; it is +1 for one callee and 0 for
++# the other. Called directly with a value of the caller's own on the stack, and through a register.
++helper_fpu_ret_float:
++        fld dword ptr [esp + 4]
++        fmul dword ptr [S + 0x200]
++        ret 4
++helper_fpu_ret_none:
++        mov eax, [esp + 4]
++        ret 4
++helper_fpu_fwd:
++        fld dword ptr [S + 0x204]
++        mov eax, [esp + 4]
++        push ecx
++        fstp dword ptr [esp]
++        call eax
++        ret 4
++case_fpu_tail_icall:
++        fld qword ptr [S + 0x100]
++        push offset helper_fpu_ret_float
++        call helper_fpu_fwd
++        faddp st(1), st
++        fstp qword ptr [R + 0]
++        push offset helper_fpu_ret_none
++        call helper_fpu_fwd
++        mov [R + 8], eax
++        mov edx, offset helper_fpu_fwd
++        push offset helper_fpu_ret_float
++        call edx
++        fstp qword ptr [R + 16]
++        ret

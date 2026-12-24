@@ -1,0 +1,123 @@
+runtime: SuspendThread on the calling thread waits until other threads have resumed it; suspend counts as on Windows for a thread that is not running (CREATE_SUSPENDED, self-suspended), with the count before the call as the result; suspending a running thread stays undone, marked SIMPLIFIED: (DWORD)-1 with ERROR_NOT_SUPPORTED and one log line
+diff -ruN '--exclude=__pycache__' '--exclude=build' 02/toolkit/runtime/win32/sync.c 03/toolkit/runtime/win32/sync.c
+--- a/runtime/win32/sync.c
++++ b/runtime/win32/sync.c
+@@ -81,7 +81,9 @@
+     CPU *cpu;
+     uint32_t start, param, exit_code;
+     int finished;
+-    int suspended;                      /* CREATE_SUSPENDED: waits for ResumeThread before starting */
++    int suspended;                      /* its suspend count (CREATE_SUSPENDED: 1 before it starts) */
++    int suspend_wait;                   /* it waits for that count to reach 0 (before its start, or in
++                                           its own SuspendThread): under klock */
+     volatile int parked;                /* a process stop took it: it runs nothing any more (rt_stop_park) */
+     volatile int blocked;               /* it waits on a condition variable (rt_cond_wait) */
+ };
+@@ -216,7 +218,7 @@
+ 
+ static int det_runnable(int i, int yielding)
+ {
+-    Thread *t = parts[i].cpu->thread;
++    Thread *t = parts[i].cpu->thread ? parts[i].cpu->thread : parts[i].cpu == main_cpu ? &main_thread_rec : NULL;
+     if (t && t->suspended > 0) return 0;
+     switch (parts[i].state) {
+     case P_WANT: case P_SLEEP: return 1;
+@@ -582,8 +584,10 @@
+         pthread_mutex_unlock(&klock);
+         rt_stop_park();
+     }
++    t->suspend_wait = 1;
+     while (t->suspended > 0)
+         rt_cond_wait(&kcond, &klock);
++    t->suspend_wait = 0;
+     if (deterministic)
+         det_wait_turn(det_me(t->cpu));
+     pthread_mutex_unlock(&klock);
+@@ -694,6 +698,7 @@
+     t->param = ARG(3);
+     if (ARG(4) & 4)
+         t->suspended = 1;               /* CREATE_SUSPENDED */
++    t->suspend_wait = 1;                /* (not running until thread_main lets it start) */
+     if (deterministic) {                /* (it takes turns: det_yield) */
+         pthread_mutex_lock(&klock);
+         det_me(current_cpu());
+@@ -1242,19 +1247,76 @@
+     return 1;
+ }
+ 
+-API(KERNEL32, SuspendThread, 1) { LOG(LOG_ALWAYS, "SuspendThread(%x) ignored", ARG(0)); return 0; }
++/* SUSPENDTHREAD / RESUMETHREAD. Every thread has a suspend count, as on Windows (CREATE_SUSPENDED
++   starts it at 1); both functions return the count before the call, (DWORD)-1 on failure.
++   Exact: a thread that suspends itself (it waits here until other threads have resumed it as often
++   as it was suspended: what a video player's decode thread does), and a thread that is not running
++   anyway (not started yet, or waiting in its own SuspendThread): its count goes up and down.
++   SIMPLIFIED: a thread that is running is not suspended by another thread (a host thread cannot be
++   held at an arbitrary instruction from outside with the runtime's locks in a known state; the process
++   stop does it only for good). SuspendThread then fails as the documentation describes a failure:
++   (DWORD)-1, here with ERROR_NOT_SUPPORTED, and one log line; the thread runs on, its count unchanged,
++   so a ResumeThread that follows returns 0 ("was not suspended"). */
++#define MAX_SUSPEND 127                 /* MAXIMUM_SUSPEND_COUNT */
++static Thread *thread_of(uint32_t h)
++{
++    return h == 0xfffffffeu ? rt_self : (Thread *)handle_get(h, H_THREAD);
++}
++
++API(KERNEL32, SuspendThread, 1)
++{
++    pthread_mutex_lock(&klock);
++    Thread *t = thread_of(ARG(0)), *me = rt_self;
++    uint32_t err = !t ? 6 : t->finished ? 5 : 0, prev = 0xffffffffu;   /* ERROR_INVALID_HANDLE, ERROR_ACCESS_DENIED */
++    int other_running = !err && t != me && !t->suspend_wait;
++    if (!err && !other_running) {
++        if (t->suspended >= MAX_SUSPEND)
++            err = 156;                  /* ERROR_SIGNAL_REFUSED */
++        else
++            prev = (uint32_t)t->suspended++;
++    }
++    if (!err && t == me) {
++        LOG(LOG_THREAD, "SuspendThread: thread %d suspends itself", c->thread_index);
++        t->suspend_wait = 1;
++        if (deterministic) {            /* (--test: the turn goes on; it is not runnable until resumed) */
++            int i = det_me(c);
++            while (t->suspended > 0) {
++                parts[i].state = P_WANT;
++                det_schedule(i, 0);
++                det_wait_turn(i);
++            }
++        } else
++            while (t->suspended > 0)
++                rt_cond_wait(&kcond, &klock);
++        t->suspend_wait = 0;
++    }
++    pthread_mutex_unlock(&klock);
++    if (other_running) {
++        static int said;
++        int n = __atomic_add_fetch(&said, 1, __ATOMIC_RELAXED);
++        if (n <= 20)
++            LOG(LOG_ALWAYS, "SuspendThread(%x) from %08x: SIMPLIFIED, a running thread is not suspended by another "
++                "thread; it fails ((DWORD)-1, ERROR_NOT_SUPPORTED)%s", ARG(0), R32(c->esp),
++                n == 20 ? " (said 20 times: no more lines)" : "");
++        err = 50;                       /* ERROR_NOT_SUPPORTED */
++    }
++    if (err)
++        set_last_error(err);
++    return prev;
++}
+ 
+-/* only a thread created suspended can be resumed (suspending a running one is not done) */
+ API(KERNEL32, ResumeThread, 1)
+ {
+     pthread_mutex_lock(&klock);
+-    Thread *t = handle_get(ARG(0), H_THREAD);
++    Thread *t = thread_of(ARG(0));
+     uint32_t prev = t ? (uint32_t)t->suspended : 0xffffffffu;
+     if (t && t->suspended > 0) {
+         t->suspended--;
+         kick();
+     }
+     pthread_mutex_unlock(&klock);
++    if (!t)
++        set_last_error(6);
+     return prev;
+ }
+ API(KERNEL32, GetExitCodeThread, 2)

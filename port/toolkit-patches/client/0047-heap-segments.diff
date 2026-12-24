@@ -1,0 +1,280 @@
+runtime: a heap takes as many segments as the arena holds (it stopped at 1,024 of 1 MB), in steps that follow its size (1 MB up to 16 MB), and gives a wholly free segment back to the arena (one a heap is kept); HeapValidate checks a block's header against its neighbours instead of walking its segment from the start
+diff -ruN '--exclude=__pycache__' '--exclude=build' 00/toolkit/runtime/win32/mem.c 01/toolkit/runtime/win32/mem.c
+--- a/runtime/win32/mem.c
++++ b/runtime/win32/mem.c
+@@ -16,7 +16,7 @@
+ #define GRAN 0x10000u
+ 
+ /* ------------------------------------------------------------------ regions */
+-typedef struct { uint32_t base, size; } Region;
++typedef struct { uint32_t base, size, owner; } Region;   /* owner: 0, or 1 + the id of the heap whose segment it is */
+ static Region *regions;
+ static int nregions, cap_regions;
+ 
+@@ -42,7 +42,7 @@
+     return -1;
+ }
+ 
+-static void region_insert(uint32_t base, uint32_t size)
++static void region_insert(uint32_t base, uint32_t size, uint32_t owner)
+ {
+     if (nregions == cap_regions) {
+         cap_regions = cap_regions ? cap_regions * 2 : 256;
+@@ -55,9 +55,18 @@
+     }
+     regions[i].base = base;
+     regions[i].size = size;
++    regions[i].owner = owner;
+     nregions++;
+ }
+ 
++/* region k goes back to the arena: its pages are dropped (they read as zero when it is handed out again) */
++static void region_remove(int k)
++{
++    madvise((void *)(uintptr_t)regions[k].base, regions[k].size, MADV_DONTNEED);
++    memmove(&regions[k], &regions[k + 1], (nregions - k - 1) * sizeof *regions);
++    nregions--;
++}
++
+ static uint32_t region_place(uint32_t size)
+ {
+     uint32_t cand = ARENA_START;
+@@ -96,7 +105,7 @@
+                 if (regions[i].base < base + sz && base < regions[i].base + regions[i].size)
+                     clash = 1;
+             if (sz && !clash && base >= ARENA_START && (uint64_t)base + sz <= ARENA_END) {
+-                region_insert(base, sz);
++                region_insert(base, sz, 0);
+                 r = base;
+             }
+         }
+@@ -104,7 +113,7 @@
+         uint32_t sz = (size + 0xfff) & ~0xfffu;
+         uint32_t base = region_place(sz);
+         if (base) {
+-            region_insert(base, sz);
++            region_insert(base, sz, 0);
+             r = base;
+         }
+     }
+@@ -138,9 +147,7 @@
+     if (k >= 0) {
+         if (release) {
+             if (regions[k].base == addr) {
+-                madvise((void *)(uintptr_t)addr, regions[k].size, MADV_DONTNEED);
+-                memmove(&regions[k], &regions[k + 1], (nregions - k - 1) * sizeof *regions);
+-                nregions--;
++                region_remove(k);
+                 ok = 1;
+             }
+         } else {
+@@ -166,17 +173,30 @@
+ 
+ /* ------------------------------------------------------------------ heaps
+    Blocks carry an 8-byte header in program memory: [size of previous block][size | flags].
+-   Free blocks hold next/prev links of their bin list in their first 8 bytes. */
++   Free blocks hold next/prev links of their bin list in their first 8 bytes.
++   A heap grows by segments, each a region of its own (regions[].owner names the heap), as many as
++   the arena holds (there was a limit: 1,024 segments of 1 MB, about 1 GB of small blocks a heap).
++   The growth step follows the heap's size: 1 MB while it is small, then about a sixteenth of what
++   it holds, up to 16 MB (Windows' heap doubles its segments up to 16 MB too); a block larger than
++   the step gets a segment of its own. A segment whose blocks have all been freed goes back to the
++   arena, except one per heap (of 16 MB at most, the lowest one), kept for the next request, so that
++   a program allocating and freeing at a segment's edge does not take and give back a segment each
++   time. */
+ #define F_USED 1u
+ #define F_LAST 2u
+ #define NBINS 96
+ #define MAXHEAPS 256
++#define HEAP_STEP_MIN 0x100000u
++#define HEAP_STEP_MAX 0x1000000u
+ 
+ typedef struct {
+     int used;
+     uint32_t bins[NBINS];
+-    uint32_t segs[1024];
+-    int nsegs;
++    uint32_t *segs;                     /* its segments' bases, in no particular order */
++    int nsegs, cap_segs;
++    uint64_t bytes;                     /* ... and their sizes added up */
++    uint32_t spare;                     /* a wholly free segment kept for the next request (0: none) */
++    unsigned long grown, released;      /* segments taken from and given back to the arena so far */
+ } Heap;
+ static Heap heaps[MAXHEAPS];
+ uint32_t process_heap;
+@@ -244,26 +264,64 @@
+     Heap *h = heap_of(hh);
+     if (!h)
+         return 0;
+-    uint32_t segs[1024];
+-    int n = h->nsegs;
+-    memcpy(segs, h->segs, n * sizeof *segs);
+     pthread_mutex_lock(&mem_lock);
++    if (!h->used) {
++        pthread_mutex_unlock(&mem_lock);
++        return 0;
++    }
++    uint32_t *segs = h->segs;
++    int n = h->nsegs;
++    h->segs = NULL;
++    h->nsegs = h->cap_segs = 0;
++    h->bytes = 0;
++    h->spare = 0;
+     h->used = 0;
++    for (int i = 0; i < n; i++) {
++        int k = region_find(segs[i]);
++        if (k >= 0 && regions[k].base == segs[i])
++            region_remove(k);
++    }
+     pthread_mutex_unlock(&mem_lock);
+-    for (int i = 0; i < n; i++)
+-        vm_free(segs[i], 0, 1);
++    __atomic_fetch_add(&mem_heap_ops, (unsigned long)n, __ATOMIC_RELAXED);
++    free(segs);
+     return 1;
+ }
+ 
++/* the growth step of a heap that holds `bytes`: 1 MB, doubled while a sixteenth of the heap is more,
++   up to 16 MB */
++static uint32_t heap_step(uint64_t bytes)
++{
++    uint32_t s = HEAP_STEP_MIN;
++    while (s < HEAP_STEP_MAX && (uint64_t)s * 16 < bytes)
++        s <<= 1;
++    return s;
++}
++
++/* a new segment for a block of `need` bytes (mem_lock held): the step, or the block's own size if
++   that is more; where the arena has no hole of the step's size left, a smaller one, down to what the
++   block needs */
+ static uint32_t heap_grow(Heap *h, uint32_t need)
+ {
+-    uint32_t sz = need + 16 > 0x100000 ? (need + 16 + 0xffff) & ~0xffffu : 0x100000;
+-    pthread_mutex_unlock(&mem_lock);
+-    uint32_t seg = vm_alloc(0, sz, 0);
+-    pthread_mutex_lock(&mem_lock);
+-    if (!seg || h->nsegs >= 1024)
++    uint32_t min = (need + 16 + 0xffff) & ~0xffffu, sz = heap_step(h->bytes), seg;
++    if (sz < min)
++        sz = min;
++    while (!(seg = region_place(sz)) && sz > min)
++        sz = sz / 2 > min ? (sz / 2 + 0xffff) & ~0xffffu : min;
++    if (!seg)
+         return 0;
++    if (h->nsegs == h->cap_segs) {
++        int cap = h->cap_segs ? 2 * h->cap_segs : 64;
++        uint32_t *segs = realloc(h->segs, (size_t)cap * sizeof *segs);
++        if (!segs)
++            return 0;
++        h->segs = segs;
++        h->cap_segs = cap;
++    }
++    region_insert(seg, sz, 1 + (uint32_t)(h - heaps));
+     h->segs[h->nsegs++] = seg;
++    h->bytes += sz;
++    h->grown++;
++    __atomic_fetch_add(&mem_heap_ops, 1, __ATOMIC_RELAXED);
+     /* one free block covering the segment; block address = header address */
+     W32(seg, 0);
+     W32(seg + 4, sz | F_LAST);
+@@ -271,6 +329,39 @@
+     return seg;
+ }
+ 
++/* the free block at b, bs bytes, is a whole segment of h (mem_lock held; the block is in no bin): 1 if
++   the segment went back to the arena, 0 if it stays as the heap's one spare (the caller puts the block
++   in its bin; the spare it replaces, if any, went back instead) */
++static int heap_segment_free(Heap *h, uint32_t b, uint32_t bs)
++{
++    int k = region_find(b);
++    if (k < 0 || regions[k].base != b || regions[k].size != bs || regions[k].owner != 1 + (uint32_t)(h - heaps))
++        return 0;                       /* (not a segment of this heap as it was recorded: left alone) */
++    if (!h->spare && bs <= HEAP_STEP_MAX) {
++        h->spare = b;
++        return 0;
++    }
++    /* of two free segments the lower one is kept (the arena's large holes are further up) */
++    int keep = h->spare > b && bs <= HEAP_STEP_MAX;
++    if (keep) {
++        uint32_t old = h->spare;
++        h->spare = b;
++        b = old;
++        k = region_find(b);
++        bs = regions[k].size;
++        bin_remove(h, b);
++    }
++    for (int i = h->nsegs - 1; i >= 0; i--)
++        if (h->segs[i] == b) {
++            h->segs[i] = h->segs[--h->nsegs];
++            break;
++        }
++    h->bytes -= bs;
++    h->released++;
++    region_remove(k);
++    return !keep;
++}
++
+ static uint32_t heap_alloc_block(uint32_t hh, uint32_t size, int zero);
+ 
+ /* (a zero-filled block made during a recorded call, the runtime's own included: devrec.c keeps its
+@@ -310,6 +401,8 @@
+         }
+     }
+     bin_remove(h, b);
++    if (b == h->spare)
++        h->spare = 0;                   /* (the segment kept free is in use again) */
+     uint32_t bs = bsize(b), fl = bflags(b);
+     if (bs - need >= 24) {
+         uint32_t rest = b + need;
+@@ -338,8 +431,11 @@
+ /* HeapValidate: with a pointer, whether it is a block of that heap that is allocated (Windows: the
+    block's header is checked against the heap; Wine's msvcr80 free() asks this to tell its small-block
+    heap's blocks from its main heap's); with NULL, the whole heap: every segment's block chain must add
+-   up to the segment, with no block of size 0. Walks the segment's blocks from its start, so p must be
+-   a block start, not just inside a block. */
++   up to the segment, with no block of size 0. With a pointer the block's header is checked against the
++   heap, as Windows does: it lies in a segment of this heap (the region's owner), is marked allocated,
++   and its size agrees with the block before it and the block after it, so p must be a block start, not
++   just inside a block. (The segment's blocks were walked from its start before: the translated C
++   runtime asks this at every free(), and that walk is as long as the segment has blocks.) */
+ int heap_validate(uint32_t hh, uint32_t p)
+ {
+     Heap *h = heap_of(hh);
+@@ -349,18 +445,12 @@
+     pthread_mutex_lock(&mem_lock);
+     if (p) {
+         int k = region_find(p);
+-        uint32_t seg = k >= 0 ? regions[k].base : 0;
+-        int mine = 0;
+-        for (int i = 0; i < h->nsegs && !mine; i++)
+-            mine = h->segs[i] == seg;
+-        if (mine && p >= seg + 8) {
+-            uint32_t end = seg + regions[k].size;
+-            for (uint32_t b = seg; b < end; ) {
+-                uint32_t sz = bsize(b);
+-                if (b == p - 8) { ok = (bflags(b) & F_USED) != 0; break; }
+-                if (b > p - 8 || !sz || (bflags(b) & F_LAST)) break;
+-                b += sz;
+-            }
++        if (k >= 0 && regions[k].owner == 1 + (uint32_t)(h - heaps) && p >= regions[k].base + 8 && !(p & 7)) {
++            uint32_t seg = regions[k].base, end = seg + regions[k].size, b = p - 8;
++            uint32_t sz = bsize(b), fl = bflags(b), ps = R32(b);
++            ok = (fl & F_USED) && sz >= 24 && sz <= end - b &&
++                 (ps ? ps <= b - seg && bsize(b - ps) == ps : b == seg) &&
++                 ((fl & F_LAST) ? b + sz == end : b + sz < end && R32(b + sz) == sz);
+         }
+     } else {
+         ok = 1;
+@@ -412,6 +502,12 @@
+             b = pb;
+         }
+     }
++    /* every block of its segment freed: the segment goes back to the arena (or is the one kept) */
++    if ((fl & F_LAST) && !R32(b) && heap_segment_free(h, b, bs)) {
++        pthread_mutex_unlock(&mem_lock);
++        LOG(LOG_MEM, "heap_free(%x, %08x): segment %08x (%x bytes) back to the arena", hh, p, b, bs);
++        return 1;
++    }
+     W32(b + 4, bs | fl);
+     if (!(fl & F_LAST))
+         W32(b + bs, bs);

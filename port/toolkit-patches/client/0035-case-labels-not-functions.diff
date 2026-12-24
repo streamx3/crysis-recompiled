@@ -1,0 +1,67 @@
+Translator (CODE_SECTION_POINTERS): the cases of a switch whose table lies in a code section and whose function is found in the same round were accepted as functions of their own, and the switch became an indirect tail call into fragments (d3dx9_34.dll: 88 switches, 290 fragments); such entries are case labels and discovery runs again without them.
+diff -ruN '--exclude=__pycache__' translator/discover.py ../toolkit/translator/discover.py
+--- a/translator/discover.py
++++ b/translator/discover.py
+@@ -138,6 +138,7 @@
+         self.import_tails = {}    # insn addr -> iat address (jmp [__imp_X])
+         self.fall_tails = {}      # insn addr -> function entry its fall-through runs into
+         self.jt_tails = {}        # jump-table jmp addr -> cases that are other functions' entries
++        self.fn_tables = {}       # jmp addr -> (table, count, how) of a table whose entries are all functions
+ 
+ 
+ class _Interior:
+@@ -539,6 +540,7 @@
+                         # the build lists in JUMP_TABLES stays a bounded switch of tail calls, and so
+                         # does a register jump's (its cases are tail calls).
+                         f.indirect_jumps.add(a)
++                        f.fn_tables[a] = (jt[0], jt[1], jt[3])
+                         jt = None
+                     elif jt:
+                         table, count, targets, how = jt
+diff -ruN '--exclude=__pycache__' translator/recomp.py ../toolkit/translator/recomp.py
+--- a/translator/recomp.py
++++ b/translator/recomp.py
+@@ -397,11 +397,41 @@
+                     if img.in_text(v) and v not in funcs and v not in tried and v not in all_fixups \
+                             and v not in cfg.NOT_ENTRIES:
+                         more.add(v)
+-            if not more:
++            # Case labels taken for functions. A switch table in a code section is relocated words
++            # too, so the cases of a switch whose function was not known yet became candidates with
++            # it, were accepted (a case usually follows a jmp or ret, so it passes for a start), and
++            # the switch then read as a table of functions: an indirect tail call into fragments
++            # (Microsoft's d3dx9_34.dll: 88 switches, 644 fragments). An entry that came from such a
++            # candidate, that nothing calls, and whose every relocated reference is a slot of a table
++            # some `jmp [idx*4 + table]` reads is a case label: not a candidate, and discovery runs
++            # again (the switch is then a switch, its cases part of its function).
++            fn_slots = set()
++            for f in funcs.values():
++                for table, count, how in f.fn_tables.values():
++                    if img.in_text(table) and how != 'scan':
++                        fn_slots.update(range(table, table + 4 * count, 4))
++            labels = set()
++            if fn_slots:
++                called = set(t for f in funcs.values() for t in f.calls)
++                holders = {}
++                for m in mods:
++                    for a in m.fixups:
++                        holders.setdefault(m.u32(a), []).append(a)
++                for a in fn_slots:
++                    v = img.u32(a)
++                    if v in tried and v in cands and v not in seeds and v not in called and \
++                            all(s in fn_slots or s in tables for s in holders.get(v, ())):
++                        labels.add(v)
++            if not more and not labels:
+                 break
+             tried |= more
+             cands |= more
+-            print("code pointers in code sections' data: %d more candidates" % len(more))
++            cands -= labels
++            if more:
++                print("code pointers in code sections' data: %d more candidates" % len(more))
++            if labels:
++                print("code pointers in code sections' data: %d were case labels of switches found "
++                      "later, not functions" % len(labels))
+             disc = Discovery(img, dec, {va: n for va, (d, n) in host.items()}, cfg.NORETURN_IMPORTS,
+                              cfg.EXTRA_ENTRIES, cfg.JUMP_TABLES, cfg.NOT_ENTRIES, forced,
+                      resume_places=eh_places)

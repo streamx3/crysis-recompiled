@@ -1,0 +1,12 @@
+# I4: a windowed game (r_Fullscreen 0, 1280x800) on a 2560x1440 display, then the host's Alt+Enter twice
+until_frames 400
+wait 3
+shot 80-windowed-1280x800
+wait 1
+key Alt+Return
+wait 3
+shot 81-after-alt-enter
+wait 1
+key Alt+Return
+wait 3
+shot 82-after-second-alt-enter

@@ -1,0 +1,80 @@
+XInput users answer ERROR_DEVICE_NOT_CONNECTED unless a controller is connected (no phantom pad 0); bad arguments as Windows; state changes logged (--log input).
+--- a/runtime/win32/xinput.c
++++ b/runtime/win32/xinput.c
+@@ -1,7 +1,7 @@
+ /* xinput.c: XInput 1.3 (the program imports ordinals 2, 3, 4 = XInputGetState, XInputSetState,
+    XInputGetCapabilities [verified: xinput1_3.dll's export table]) on the core's controllers
+-   (pad.h), by the rules in GAME-GOALS: user 0 is every connected controller merged and is always
+-   there, so a controller plugged in at any time works; users 1..3 are players 2..4's
++   (pad.h), by the rules in GAME-GOALS: user 0 is every connected controller merged, there while at
++   least one is (port/client/textpad: no longer "always there"), so a controller plugged in at any time works; users 1..3 are players 2..4's
+    controllers once split screen has started (pad_players), absent otherwise.
+    From nitronic-native (2026-11-13). NOT RUN WITH A CONTROLLER YET: checked only as far as Nitronic
+    Rush's start-up calls. Weak: a port's own copy wins. XInput 1.4 and 9.1.0 by name too. */
+@@ -10,15 +10,19 @@
+ #include "input.h"
+ 
+ #define ERROR_DEVICE_NOT_CONNECTED 1167u
++#define ERROR_BAD_ARGUMENTS 160u
+ 
++/* (port/client/textpad) a user is connected only while a controller is: with none, every user answers
++   ERROR_DEVICE_NOT_CONNECTED, as Windows does. Before, user 0 was "always present, at rest", so a game that
++   checks for a pad (Crysis: its HUD names gamepad buttons once XInput user 0 answers) took the keyboard player
++   for a pad player. Users 1..3 are players 2..4 in split screen (pad_players), as before; outside it every
++   controller is merged into user 0 (the toolkit's "any controller works"; on Windows a second pad would be
++   user 1 instead). */
+ static int user_state(uint32_t user, PadState *st)
+ {
+     if (user > 3)
+         return 0;
+-    int connected = pad_player_state((int)user, st);
+-    if (user == 0 && !connected)
+-        memset(st, 0, sizeof *st);          /* player 1's pad is always present, at rest */
+-    return user == 0 || connected;
++    return pad_player_state((int)user, st);
+ }
+ 
+ static int16_t stick(int v) { return (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v); }
+@@ -51,11 +55,24 @@
+     static uint32_t packet[4];
+     uint32_t user = ARG(0), out = ARG(1);
+     PadState st;
++    if (user > 3 || !out)
++        return ERROR_BAD_ARGUMENTS;
+     if (!user_state(user, &st))
+         return ERROR_DEVICE_NOT_CONNECTED;
+     if (memcmp(&st, &last[user], sizeof st)) {
+         last[user] = st;
+         packet[user]++;
++        if (LOGON(LOG_INPUT)) {             /* (port/client/textpad) what the game was given, at each change */
++            uint32_t b = 0;
++            static const int bits[][2] = {{PAD_DUP, 0x1}, {PAD_DDOWN, 0x2}, {PAD_DLEFT, 0x4}, {PAD_DRIGHT, 0x8},
++                {PAD_START, 0x10}, {PAD_BACK, 0x20}, {PAD_LSTICK, 0x40}, {PAD_RSTICK, 0x80}, {PAD_LB, 0x100},
++                {PAD_RB, 0x200}, {PAD_A, 0x1000}, {PAD_B, 0x2000}, {PAD_X, 0x4000}, {PAD_Y, 0x8000}};
++            for (unsigned i = 0; i < sizeof bits / sizeof *bits; i++)
++                if (st.button[bits[i][0]]) b |= (uint32_t)bits[i][1];
++            LOG(LOG_INPUT, "XInputGetState(%u) from %08x: packet %u, buttons %04x, triggers %d %d, sticks %d %d %d %d",
++                user, R32(c->esp), packet[user], b, st.axis[PAD_LT] >> 7, st.axis[PAD_RT] >> 7, st.axis[PAD_LX],
++                -st.axis[PAD_LY], st.axis[PAD_RX], -st.axis[PAD_RY]);
++        }
+     }
+     W32(out, packet[user]);
+     put_gamepad(out + 4, &st);
+@@ -69,6 +86,8 @@
+ {
+     uint32_t user = ARG(0), v = ARG(1);
+     PadState st;
++    if (user > 3 || !v)
++        return ERROR_BAD_ARGUMENTS;
+     if (!user_state(user, &st))
+         return ERROR_DEVICE_NOT_CONNECTED;
+     uint16_t lo = R16(v), hi = R16(v + 2);
+@@ -85,6 +104,8 @@
+ {
+     uint32_t user = ARG(0), out = ARG(2);
+     PadState st;
++    if (user > 3 || !out || (ARG(1) & ~1u))     /* (flags: XINPUT_FLAG_GAMEPAD only) */
++        return ERROR_BAD_ARGUMENTS;
+     if (!user_state(user, &st))
+         return ERROR_DEVICE_NOT_CONNECTED;
+     W8(out, 1);                             /* XINPUT_DEVTYPE_GAMEPAD */

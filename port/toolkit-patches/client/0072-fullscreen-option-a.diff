@@ -1,0 +1,92 @@
+Full screen as option A: the game's full-screen device makes the window borderless at the desktop's size (no mode change), a windowed one leaves it; probe devices do not size the window.
+--- a/runtime/win32/win.c
++++ b/runtime/win32/win.c
+@@ -389,9 +389,47 @@
+ 
+ void host_window_resize(int w, int h)
+ {
+-    if (w > 0 && h > 0) game_w = w, game_h = h;
+-    if (window && !fullscreen && w > 0 && h > 0)
++    /* (port/client/input) a device smaller than 320x200 is a probe (Crysis' DXUT makes a 1x1 one before
++       its own): neither the game's size nor the window's */
++    if (w < 320 || h < 200) {
++        LOG(LOG_WIN, "host window: %dx%d left alone (a probe's size)", w, h);
++        return;
++    }
++    game_w = w, game_h = h;
++    if (window && !fullscreen) {
++        /* a maximized window (desktop_probe's) keeps its size on Wayland: restored first, unless the
++           game asks for the desktop's own size (then it stays maximized, the picture fitted in it) */
++        int dw, dh;
++        host_desktop_size(&dw, &dh);
++        if ((SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED) && !(w == dw && h == dh))
++            SDL_RestoreWindow(window);
+         SDL_SetWindowSize(window, points(w), points(h));
++    }
++}
++
++/* (port/client/input) FULL SCREEN, option A of the window-input study: the game's full-screen request
++   (a Direct3D device or Reset with Windowed = FALSE, i.e. its r_Fullscreen) makes the window borderless at
++   the desktop's size; the desktop's mode is never changed. A game resolution of another size or shape is
++   scaled into it, centred with black bars (the bridge's keep-aspect presenter). A windowed request leaves
++   full screen and sizes the window to the back buffer. SDL's window calls belong to SDL's thread: from
++   another one the request waits for the next host_pump. Alt+Enter stays the host's toggle (key_event). */
++static int fs_pending = -1;
++static void fullscreen_apply(int on)
++{
++    start_fullscreen = 0;
++    if (!window || on == fullscreen)
++        return;
++    fullscreen = on;
++    if (on) screen_place();
++    SDL_SetWindowFullscreen(window, on);
++    LOG(LOG_ALWAYS, "display: the game asks for %s: the window %s", on ? "full screen" : "a window",
++        on ? "goes borderless at the desktop's size (the desktop mode is not changed)" : "leaves full screen");
++}
++void host_fullscreen_request(int on)
++{
++    if (!sdl_ok || !window) return;
++    if (pthread_equal(pthread_self(), sdl_thread)) fullscreen_apply(on != 0);
++    else __atomic_store_n(&fs_pending, on != 0, __ATOMIC_RELEASE);
+ }
+ 
+ void host_window_title(const char *title)
+@@ -787,6 +825,8 @@
+ {
+     if (!sdl_ok || !pthread_equal(pthread_self(), sdl_thread))
+         return;
++    int fsp = __atomic_exchange_n(&fs_pending, -1, __ATOMIC_ACQ_REL);
++    if (fsp >= 0) fullscreen_apply(fsp);
+     if (window)
+         SDL_SetWindowRelativeMouseMode(window, input_mouse_captured() != 0);
+     SDL_Event e;
+--- a/runtime/win32/win.h
++++ b/runtime/win32/win.h
+@@ -5,6 +5,7 @@
+ void host_window_create(const char *title, int w, int h);
+ void host_window_show(int visible);
+ void host_window_resize(int w, int h);
++void host_fullscreen_request(int on);           /* the game's full-screen / windowed device (win.c) */
+ void host_game_size(int *w, int *h);           /* the game's resolution (host_window_resize's), 0 x 0 before */
+ void host_window_title(const char *title);
+ void host_desktop_size(int *w, int *h);
+--- a/runtime/d3d9/d3d9.c
++++ b/runtime/d3d9/d3d9.c
+@@ -359,10 +359,16 @@
+         pp->PresentationInterval);
+     /* the desktop's mode is never changed: full screen becomes a window of the back buffer's size
+        (the host window goes full screen on its own, borderless, with Alt+Enter) */
++    /* (port/client/input) option A: the full-screen request makes the host window borderless at the
++       desktop's size (win.c host_fullscreen_request), the picture scaled into it with black bars; a windowed
++       request (not a probe's tiny one) leaves full screen */
++    int probe = pp->BackBufferWidth < 320 || pp->BackBufferHeight < 200;
+     if (!pp->Windowed) {
+         pp->Windowed = TRUE;
+         pp->FullScreen_RefreshRateInHz = 0;
+-    }
++        host_fullscreen_request(1);
++    } else if (!probe)
++        host_fullscreen_request(0);
+     if (pp->BackBufferWidth && pp->BackBufferHeight)
+         host_window_resize((int)pp->BackBufferWidth, (int)pp->BackBufferHeight);
+     port_d3d9_screen(pp->BackBufferWidth, pp->BackBufferHeight);

@@ -369,6 +369,7 @@ there unless said otherwise. Nothing was run on Windows or under Wine.
    callbacks of the exiting thread run at ExitProcess (here only at a thread's own end).
 10. **Round 3's limits stand:** a thread inside a long host call (a name lookup) is not confirmed stopped within
     2 s; `timeSetEvent` threads are not covered by the stop.
+11. **See also the client's O1** ([CLIENT.md](CLIENT.md)): its translator fix 0091 corrects an x87 model that this build's toolkit has too; not examined for this build.
 
 ## How it was verified
 

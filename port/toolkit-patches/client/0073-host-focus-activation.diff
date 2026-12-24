@@ -1,0 +1,77 @@
+Host focus changes give the program Windows' activation sequence (WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_SETFOCUS/KILLFOCUS) and foreground/focus answers; only WM_ACTIVATEAPP was posted.
+--- a/runtime/win32/user32.c
++++ b/runtime/win32/user32.c
+@@ -1072,6 +1072,47 @@
+ static int32_t cursor_x = PORT_CURSOR_START_X, cursor_y = PORT_CURSOR_START_Y;
+ void post_message(uint32_t msg, uint32_t wparam, uint32_t lparam);
+ 
++/* (port/client/input) THE HOST WINDOW GAINED OR LOST THE KEYBOARD FOCUS (win.c, SDL's window focus
++   events): what Windows does when the user switches away from the program and back. Deactivation:
++   WM_NCACTIVATE(FALSE), WM_ACTIVATE(WA_INACTIVE), WM_ACTIVATEAPP(FALSE), WM_KILLFOCUS to the focus window;
++   GetForegroundWindow / GetActiveWindow / GetFocus then answer 0 (another program is in front).
++   Activation: WM_ACTIVATEAPP(TRUE), WM_NCACTIVATE(TRUE), WM_ACTIVATE(WA_ACTIVE), WM_SETFOCUS to the window
++   that had the focus (else the main window), which the three functions answer again. Before, only
++   WM_ACTIVATEAPP was posted and the windows stayed foreground and focused whatever the host did.
++   Windows SENDS these during the switch; here they are POSTED, in Windows' order, and reach the window
++   procedure at the program's next message retrieval (its main loop pumps every frame). */
++static uint32_t focus_before_deactivate;
++void host_activate(int active)
++{
++    uint32_t h = main_hwnd;
++    if (!win_of(h))
++        return;
++    if (!active) {
++        if (!active_hwnd && !focus_hwnd)
++            return;
++        uint32_t f = focus_hwnd && win_of(focus_hwnd) ? focus_hwnd : 0;
++        focus_before_deactivate = f ? f : h;
++        active_hwnd = 0;
++        focus_hwnd = 0;
++        queue_put(h, WM_NCACTIVATE, 0, 0);
++        queue_put(h, WM_ACTIVATE, 0, 0);
++        queue_put(h, WM_ACTIVATEAPP, 0, 0);
++        if (f) queue_put(f, WM_KILLFOCUS, 0, 0);
++        LOG(LOG_WIN, "host focus lost: window %x deactivated (focus was %x)", h, f);
++    } else {
++        if (active_hwnd == h)
++            return;
++        active_hwnd = h;
++        uint32_t f = focus_before_deactivate && win_of(focus_before_deactivate) ? focus_before_deactivate : h;
++        focus_hwnd = f;
++        queue_put(h, WM_ACTIVATEAPP, 1, 0);
++        queue_put(h, WM_NCACTIVATE, 1, 0);
++        queue_put(h, WM_ACTIVATE, 1, 0);
++        queue_put(f, WM_SETFOCUS, 0, 0);
++        LOG(LOG_WIN, "host focus gained: window %x activated, focus %x", h, f);
++    }
++}
++
+ /* the mouse at a point of the game's screen: the cursor position and WM_MOUSEMOVE */
+ void host_mouse_at(int x, int y)
+ {
+--- a/runtime/win32/win.c
++++ b/runtime/win32/win.c
+@@ -877,15 +877,19 @@
+                 raw_mouse(0, 0, -1, 0, (int)(e.wheel.y * 120));
+             }
+             break;
+-        case SDL_EVENT_WINDOW_FOCUS_GAINED:
++        case SDL_EVENT_WINDOW_FOCUS_GAINED: {
++            extern void host_activate(int active);
+             input_focus(1);
+-            post_message(0x001c, 1, 0);                     /* WM_ACTIVATEAPP */
++            host_activate(1);                               /* WM_ACTIVATEAPP, WM_ACTIVATE, WM_SETFOCUS ... */
+             break;
+-        case SDL_EVENT_WINDOW_FOCUS_LOST:
++        }
++        case SDL_EVENT_WINDOW_FOCUS_LOST: {
++            extern void host_activate(int active);
+             input_focus(0);
+             memset(vk_state, 0, sizeof vk_state);
+-            post_message(0x001c, 0, 0);
++            host_activate(0);
+             break;
++        }
+         /* FRAME LIMIT "screen" reads the refresh of the window's screen again: on Wayland the window
+            has none until the compositor first shows it on one (the primary screen's until then) */
+         case SDL_EVENT_WINDOW_DISPLAY_CHANGED:

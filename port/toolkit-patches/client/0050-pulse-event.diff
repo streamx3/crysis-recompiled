@@ -1,0 +1,182 @@
+runtime: PulseEvent releases exactly the threads waiting at that moment (all for a manual-reset event, the longest waiter for an auto-reset one, a wait for several objects only if it is satisfied) and always leaves the event reset; waits are listed for it
+diff -ruN '--exclude=__pycache__' '--exclude=build' 04/toolkit/runtime/win32/sync.c 05/toolkit/runtime/win32/sync.c
+--- a/runtime/win32/sync.c
++++ b/runtime/win32/sync.c
+@@ -176,6 +176,17 @@
+ 
+ static int acquire_locked(uint32_t h, CPU *self);
+ 
++/* a thread waiting in wait_handles (real-time runs), for PulseEvent: klock holds the list */
++typedef struct Waiter {
++    struct Waiter *next, *prev;
++    int n, all;
++    const uint32_t *hs;
++    CPU *self;
++    Thread *t;
++    int done, result;                   /* a PulseEvent released it with this result (the objects taken) */
++} Waiter;
++static Waiter *waiters, *waiters_last;
++
+ /* ------------------------------------------------------------------ test runs: one at a time */
+ /* In --test runs the game's threads (the main one and its file loader, 0x543a80) take turns
+    instead of running at once, so every run interleaves them the same way: one holds the turn
+@@ -184,7 +195,7 @@
+    Everything here is under klock. */
+ enum { P_RUN, P_WANT, P_SLEEP, P_BLOCK, P_DONE };
+ #define DET_MAX 32
+-static struct { CPU *cpu; int state, n, all, timed; uint32_t hs[64]; } parts[DET_MAX];
++static struct { CPU *cpu; int state, n, all, timed; uint32_t hs[64]; int pulsed; } parts[DET_MAX];   /* pulsed: 1 + what a PulseEvent released its wait with */
+ static int nparts, tok = -1;
+ 
+ static int det_me(CPU *self)
+@@ -226,7 +237,7 @@
+     if (t && t->suspended > 0) return 0;
+     switch (parts[i].state) {
+     case P_WANT: case P_SLEEP: return 1;
+-    case P_BLOCK: return det_satisfied(i) || (parts[i].timed && yielding);
++    case P_BLOCK: return parts[i].pulsed || det_satisfied(i) || (parts[i].timed && yielding);
+     default: return 0;
+     }
+ }
+@@ -406,6 +417,11 @@
+             parts[me].timed = ms != 0xffffffffu;
+             det_schedule(me, 0);
+             det_wait_turn(me);
++            if (parts[me].pulsed) {                     /* released by a PulseEvent, which took the objects */
++                r = parts[me].pulsed - 1;
++                parts[me].pulsed = 0;
++                break;
++            }
+             r = det_check_locked(n, hs, all, self);
+             if (r < 0 && ms != 0xffffffffu) {           /* given the turn at a frame end: time out */
+ #if defined(PORT_TEST_SCHEDULER) && PORT_TEST_SCHEDULER == 2
+@@ -431,33 +447,34 @@
+         if (until.tv_nsec >= 1000000000L) { until.tv_sec++; until.tv_nsec -= 1000000000L; }
+     }
+     pthread_mutex_lock(&klock);
++    /* while it waits the thread is listed (waiters, oldest first), so that a PulseEvent can release the
++       threads waiting at that moment, taking the objects for them: such a thread finds w.done */
++    Waiter w = {.n = n, .hs = hs, .all = all, .self = self, .t = rt_self};
++    int listed = 0, res = 0x102;          /* WAIT_TIMEOUT */
+     for (;;) {
+-        if (all) {
+-            int ok = 1;
+-            for (int i = 0; i < n; i++)
+-                ok &= signalled_locked(hs[i], self);
+-            if (ok) {
+-                int ab = 0;
+-                for (int i = 0; i < n; i++)
+-                    ab |= acquire_locked(hs[i], self);
+-                pthread_mutex_unlock(&klock);
+-                return ab ? 0x80 : 0;
+-            }
+-        } else {
+-            for (int i = 0; i < n; i++)
+-                if (signalled_locked(hs[i], self)) {
+-                    int ab = acquire_locked(hs[i], self);
+-                    pthread_mutex_unlock(&klock);
+-                    return ab ? 0x80 + i : i;
+-                }
+-        }
++        if (w.done) { res = w.result; break; }
++        int r = det_check_locked(n, hs, all, self);
++        if (r >= 0) { res = r; break; }
+         if (ms == 0) break;
+-        int r = ms == 0xffffffffu ? rt_cond_wait(&kcond, &klock)
+-                                  : rt_cond_timedwait(&kcond, &klock, &until);
+-        if (r == ETIMEDOUT) break;
++        if (!listed) {
++            w.prev = waiters_last;
++            *(waiters_last ? &waiters_last->next : &waiters) = &w;
++            waiters_last = &w;
++            listed = 1;
++        }
++        r = ms == 0xffffffffu ? rt_cond_wait(&kcond, &klock)
++                              : rt_cond_timedwait(&kcond, &klock, &until);
++        if (r == ETIMEDOUT) {
++            if (w.done) res = w.result;
++            break;
++        }
++    }
++    if (listed) {
++        *(w.prev ? &w.prev->next : &waiters) = w.next;
++        *(w.next ? &w.next->prev : &waiters_last) = w.prev;
+     }
+     pthread_mutex_unlock(&klock);
+-    return 0x102;                         /* WAIT_TIMEOUT */
++    return res;
+ }
+ 
+ int wait_handle(uint32_t h, uint32_t ms) { return wait_handles(1, &h, 0, ms); }
+@@ -491,25 +508,60 @@
+     return 0;
+ }
+ 
+-/* PulseEvent: releases the waiting threads and leaves the event reset. An auto-reset event
+-   acts as SetEvent (the one released waiter resets it; with none waiting it stays set, which
+-   Windows would not do [guess: harmless]); a manual-reset one is set, the waiters woken, and
+-   reset once they had a moment to run. */
++/* PULSEEVENT, as Windows: the threads waiting on the event at this moment are released (all of them
++   for a manual-reset event, the one that has waited longest for an auto-reset event), and the event
++   is left reset whether anyone waited or not. "Waiting at this moment" is exact: every wait is listed
++   under the same lock, the pulse looks at each listed wait as if the event were set (a wait for
++   several objects is released only if it is satisfied then, and the other objects are taken for it,
++   as the kernel does) and marks it done; a thread that starts waiting after the call finds the
++   event reset. (Before: SetEvent for an auto-reset event, which stayed set with nobody waiting; a
++   manual-reset one was set and reset again after one sched_yield, so waiters that had not run by then
++   missed it.) A thread stopped by a process stop is no waiter any more.
++   SIMPLIFIED: a thread polling in MsgWaitForMultipleObjects is not seen as waiting (user32.c polls). */
++static int waits_on(int n, const uint32_t *hs, const Event *e)
++{
++    for (int i = 0; i < n; i++)
++        if (handle_get(hs[i], H_EVENT) == (void *)e)
++            return 1;
++    return 0;
++}
++
+ API(KERNEL32, PulseEvent, 1)
+ {
+     pthread_mutex_lock(&klock);
+     Event *e = handle_get(ARG(0), H_EVENT);
++    int released = 0;
+     if (e) {
+         e->signalled = 1;
+-        kick();
+-    }
+-    pthread_mutex_unlock(&klock);
+-    if (e && e->manual) {
+-        sched_yield();
+-        pthread_mutex_lock(&klock);
++        if (deterministic) {            /* (--test: the waits are the turn scheduler's) */
++            for (int i = 0; i < nparts && e->signalled; i++)
++                if (parts[i].state == P_BLOCK && !parts[i].pulsed && waits_on(parts[i].n, parts[i].hs, e)) {
++                    int r = det_check_locked(parts[i].n, parts[i].hs, parts[i].all, parts[i].cpu);
++                    if (r >= 0) {
++                        parts[i].pulsed = r + 1;
++                        released++;
++                    }
++                    if (!e->manual && r >= 0)
++                        break;
++                }
++            if (tok < 0 && nparts && released)   /* (everyone was waiting) */
++                det_schedule(nparts - 1, 0);
++        } else
++            for (Waiter *w = waiters; w && e->signalled; w = w->next)
++                if (!w->done && !stop_wanted(w->t) && waits_on(w->n, w->hs, e)) {
++                    int r = det_check_locked(w->n, w->hs, w->all, w->self);
++                    if (r >= 0) {
++                        w->done = 1;
++                        w->result = r;
++                        released++;
++                    }
++                }
+         e->signalled = 0;
+-        pthread_mutex_unlock(&klock);
++        if (released)
++            kick();
+     }
++    pthread_mutex_unlock(&klock);
++    LOG(LOG_THREAD, "PulseEvent(%x): %d waiting thread(s) released", ARG(0), released);
+     return e != NULL;
+ }
+ 

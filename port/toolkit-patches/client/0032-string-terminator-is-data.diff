@@ -1,0 +1,57 @@
+translator: a string-looking code pointer whose body calls a known function (diff 06) is still data when an instruction starts at the string's terminator: real NUL-padded text with a function right behind it was taken for a function and the real function behind it was refused (checker's test tests/discovery_extra.py, extra C and D)
+--- a/translator/discover.py
++++ b/translator/discover.py
+@@ -56,6 +56,21 @@
+     return n >= 4 and 2 * n + 1 < len(b) and b[2 * n] == 0 and b[2 * n + 1] == 0
+ 
+ 
++def _string_end(pe, a):
++    """the offset of the terminator of the string _string_at finds at a (the NUL byte; UTF-16: the 00 00 pair)"""
++    b = pe.bytes(a, 64)
++    pr = lambda x: 0x20 <= x < 0x7f or x in (9, 10, 13)
++    n = 0
++    while n < len(b) and pr(b[n]):
++        n += 1
++    if n >= 4 and n < len(b) and b[n] == 0:
++        return n
++    n = 0
++    while 2 * n + 1 < len(b) and pr(b[2 * n]) and b[2 * n + 1] == 0:
++        n += 1
++    return 2 * n
++
++
+ def data_at(pe, dec, a, n=3, calls_code=False):
+     """Bytes at a that are data, not a function's start (code pointers found in data, exports):
+     - one of the first n instructions reads across a relocated word: a relocation inside a real
+@@ -67,7 +82,9 @@
+       instructions hold a relocated address, or (calls_code) the body walked from it calls or jumps to
+       a function that is already known: a string's bytes do not decode to a call that lands on a
+       function's start (Crysis' CrySoundSystem 0x3605e550, a factory only a table in data names:
+-      `push esi; push 0x2860; mov esi, ecx; call operator new` reads "Vh`(" + NUL).
++      `push esi; push 0x2860; mov esi, ecx; call operator new` reads "Vh`(" + NUL). Even then it is
++      data when an instruction starts at the string's terminator (real text, NUL-padded, with a
++      function right behind it).
+     Only in a module with relocations: without them neither test can tell."""
+     sites = getattr(pe, 'reloc_sites', None)
+     if not sites:
+@@ -79,6 +96,20 @@
+         # Nitronic Rush's exe, 120 real functions lost to the string rule before this])
+         return False
+     b0, b1 = pe.u8(a), pe.u8(a + 1)
++    if not (0x50 <= b0 <= 0x57 and 0x50 <= b1 <= 0x57) and calls_code and _string_at(pe, a):
++        # the body calls a known function, but so does real text with a function right behind it: its
++        # terminator and padding decode as instructions (`add [eax], al`) that run on into that function,
++        # which was then refused as "inside the code of another function". In code that only reads as
++        # text the terminator is an operand byte (push 0x2860 = 68 60 28 00 00); an instruction that
++        # STARTS at the terminator is zero bytes read as code: data.
++        z, x = a + _string_end(pe, a), a
++        while x < z:
++            i = dec.at(x)
++            if i is None:
++                return True
++            x = i.next
++        if x == z:
++            return True
+     if not (0x50 <= b0 <= 0x57 and 0x50 <= b1 <= 0x57) and not calls_code and _string_at(pe, a):
+         # ... in a relocated module, code that uses an address has the relocation inside its
+         # instruction: a string-looking start whose first instructions hold one is code (LA Rush's

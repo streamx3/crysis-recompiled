@@ -1,0 +1,15 @@
+# sound2 V4: the value of s_SpeakerConfig the game holds after starting with "s_SpeakerConfig = 5" in its game.cfg
+wait 14
+move 640 400
+wait 0.5
+key Grave
+wait 1.5
+type s_SpeakerConfig
+key Return
+wait 1
+type s_FormatType
+key Return
+wait 1
+shot v4-query
+key Grave
+wait 5

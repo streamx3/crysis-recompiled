@@ -1,0 +1,14 @@
+SDL joystick events are taken while the window lacks the keyboard focus, as XInput reads a controller whatever the focus.
+--- a/runtime/win32/win.c
++++ b/runtime/win32/win.c
+@@ -327,6 +327,10 @@
+        (<slug>.desktop, installed by the port), so the dock shows the game's icon */
+     SDL_SetAppMetadata(PORT_TITLE, NULL, PORT_SLUG);
+     screen_hint();
++    /* (port/client/textpad) XInput answers a controller's state whether or not the game's window has the focus;
++       SDL drops joystick events while it lacks the keyboard focus unless told otherwise. Measured: on a weston
++       with no seat focus a virtual gamepad's button presses never reached pad.c, only one axis burst did. */
++    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_EVENTS | SDL_INIT_AUDIO))
+         fatal("SDL_Init: %s", SDL_GetError());
+     sdl_ok = 1;

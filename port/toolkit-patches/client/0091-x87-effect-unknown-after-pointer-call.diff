@@ -1,0 +1,89 @@
+Reason: the translator gave a function that uses a float returned by a call through a pointer an x87 stack effect of -1 (CPU: 0); callers keeping the stack in locals then left the x87 top one below empty (FATAL at CryNetwork 3953d4dc after the player's death).
+--- a/translator/codegen.py
++++ b/translator/codegen.py
+@@ -745,7 +745,7 @@
+         f = self.f
+         P = self.prog
+         delta = P.fpu_delta
+-        evs, eff, callfx, exits, check = {}, {}, {}, {}, set()
++        evs, eff, callfx, exits, check, ptr_sites = {}, {}, {}, {}, set(), set()
+         uses, ok = False, True
+         for a in self.addrs:
+             s, e = self.ilines[a]
+@@ -776,6 +776,8 @@
+                     # (builds/*.py ICALL_FPU), checked at run time either way
+                     callfx[a] = P.icall_fpu.get(a, 0)
+                     check.add(a)
++                    if a not in P.icall_fpu:
++                        ptr_sites.add(a)    # (port/client/deathfix: an assumed effect)
+             elif m in ('ret', 'retn'):
+                 ex.append(('in', None))
+             elif m == 'jmp':
+@@ -871,6 +873,23 @@
+             self.fpu_delta = None
+             return None
+         self.fpu_delta = exit_depths.pop() if exit_depths else 0
++        # A FUNCTION THAT READS BELOW ITS ENTRY DEPTH AFTER A CALL THROUGH A POINTER (port/client/deathfix): its effect
++        # above rests on the assumption that the call left the stack as it was, which nothing checks when the stack stays
++        # in the record. A float returned in ST0 by such a call and then used (MSVC: `call [eax+0xbc]; fldz; fxch;
++        # fucomip; fstp st(0)`, CryAISystem 0x31014df0) reads below the entry depth under that assumption and gives the
++        # function an effect of -1 where the CPU's is 0. A caller keeping its stack in locals took the -1 and set the top
++        # one below empty at its return (CryAISystem 0x3114ae40, after the player's death); Wine msvcr80's _CIpow then
++        # spilled the "values" it saw into its frame and overwrote the saved ebp (FATAL at CryNetwork 0x3953d4dc).
++        # Such a function's effect is unknown (None, which reaches its callers: they keep the stack in the record).
++        self.fpu_unsure = False
++        if ptr_sites - tail_sites and P.fpu_settled:          # (once the effects have settled: before, a direct callee's may still change)
++            for a, ev in evs.items():
++                if a in depth and any(d < 0 or (k == 'st' and d - arg < 1)
++                                      for k, arg, d in ((k, arg, depth[a] + rel) for k, arg, rel, _s in ev)):
++                    self.fpu_why = 'reads below its entry depth at %x after a call through a pointer: effect unknown' % a
++                    self.fpu_delta = None
++                    self.fpu_unsure = True
++                    return None
+         if not uses or not ok:
+             self.fpu_why = 'no x87 use' if not uses else 'unsupported or nonlocal code'
+             return None
+@@ -2013,6 +2032,7 @@
+         self.fpu_delta = {}                 # function -> x87 stack effect (tools/fpustack.py)
+         self.fpu_final = False              # generation (True) or the effects fixpoint
+         self.fpu_pass_funcs = set()         # functions passing on a tail call's x87 effect (fpu_plan)
++        self.fpu_settled = False            # (port/client/deathfix) the effects fixpoint is done (fpu_plan)
+         self.ret_flags = {}                 # function -> flags its callers read after it returns
+         self.mem_overrides = {}             # insn address -> name of a runtime-set operand address
+         self.frame_steps = {}               # insn address -> kind of per-frame step (builds/*.py FRAME_STEPS)
+@@ -2094,6 +2114,20 @@
+                         spread = True
+                 if not spread:
+                     break
++        # (port/client/deathfix) with the effects settled: functions reading below their entry depth after a call
++        # through a pointer get None (fpu_plan), which then reaches every caller
++        self.fpu_settled = True
++        while True:
++            spread = False
++            for e, g in gens.items():
++                if self.fpu_delta.get(e) is None:
++                    continue
++                g.fpu_plan(g.fpu_body)
++                if g.fpu_delta != self.fpu_delta[e]:
++                    self.fpu_delta[e] = g.fpu_delta
++                    spread = True
++            if not spread:
++                break
+         self.fpu_delta = {e: v for e, v in self.fpu_delta.items() if v is not None}
+         # functions that pass on a callee's x87 effect (a call through a pointer in tail position), and those that
+         # jump to one in tail position: their direct callers check the effect at run time
+@@ -2120,6 +2154,14 @@
+         k = sum(1 for e, g in gens.items() if g.fpu_uses and g.fpu_plan(g.fpu_body) is not None)
+         log('  x87 stack: %d of %d functions using it keep it in locals; %d with a known stack effect'
+             % (k, n, len(self.fpu_delta)))
++        log('  x87 stack: %d functions read below their entry depth after a call through a pointer (effect unknown: '
++            'port/client/deathfix)' % sum(1 for g in gens.values() if getattr(g, 'fpu_unsure', False)))
++        import os
++        if os.environ.get('FPU_UNSURE_LIST'):
++            with open(os.environ['FPU_UNSURE_LIST'], 'w') as fp:
++                for e, g in sorted(gens.items()):
++                    if getattr(g, 'fpu_unsure', False):
++                        fp.write('%08x %s\n' % (e, g.fpu_why))
+         import os
+         for w in os.environ.get('FPU_WHY', '').split(','):
+             if w and int(w, 16) in gens:

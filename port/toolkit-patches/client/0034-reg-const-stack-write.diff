@@ -1,0 +1,62 @@
+Translator (on top of d3dx-0001): the constant of a register loaded by push k ... pop reg is not k when the pushed word is overwritten through the stack pointer before the pop, and more instructions write a register they do not name (cwde, cbw, lahf, word string forms, cmpxchg8b, lock-prefixed forms); such a bound is unreadable and the table is sized by scanning; self-test case_switch_bound_reg_stack (fails without: 72 of 73).
+--- a/translator/discover.py
++++ b/translator/discover.py
+@@ -439,9 +439,11 @@
+             p = self._prev(body_ends, a)
+             if p is None or p.mn in ('jmp', 'ret', 'int3', 'call') or p.mn in COND_JUMPS:
+                 return None
+-            if p.mn.split()[0] in ('rep', 'repe', 'repne', 'loop', 'loope', 'loopne', 'mul', 'imul', 'div',
+-                                   'idiv', 'cdq', 'cwd', 'cpuid', 'rdtsc', 'xchg', 'cmpxchg', 'xadd', 'popal',
+-                                   'lodsb', 'lodsd', 'stosb', 'stosd', 'movsb', 'movsd', 'scasb', 'cmpsb'):
++            if any(w in ('rep', 'repe', 'repne', 'lock', 'loop', 'loope', 'loopne', 'mul', 'imul', 'div',
++                         'idiv', 'cdq', 'cwd', 'cwde', 'cbw', 'cpuid', 'rdtsc', 'xchg', 'cmpxchg',
++                         'cmpxchg8b', 'xadd', 'popal', 'pushal', 'lahf', 'xlatb', 'enter', 'leave',
++                         'lodsb', 'lodsw', 'lodsd', 'stosb', 'stosw', 'stosd', 'movsb', 'movsw', 'movsd',
++                         'scasb', 'scasw', 'scasd', 'cmpsb', 'cmpsw', 'cmpsd') for w in p.mn.split()):
+                 return None                 # (may write a register it doesn't name first)
+             a = p.addr
+             if popped:
+@@ -450,6 +452,11 @@
+                 if p.mn.startswith(('pop', 'push', 'enter', 'leave')) or \
+                         any(o[0] == 'r' and o[1] in ('esp', 'sp') for o in p.ops[:1]):
+                     return None
++                # a store through the stack pointer may overwrite the pushed word before it is popped
++                # (`push 1; mov dword ptr [esp], 5; pop ecx`): then the constant is not the pushed one
++                if p.ops and p.ops[0][0] == 'm' and (p.ops[0][3] in ('esp', 'sp') or p.ops[0][4] in ('esp', 'sp')) \
++                        and p.mn not in ('cmp', 'test'):
++                    return None
+                 continue
+             if p.ops and p.ops[0][0] == 'r' and _same_reg(p.ops[0][1], reg) and p.mn not in ('cmp', 'test', 'push'):
+                 if p.mn == 'mov' and p.ops[0][2] == 4 and p.ops[1][0] == 'i' and p.ops[1][1] < 0x10000:
+--- a/tests/selftest/cases.s
++++ b/tests/selftest/cases.s
+@@ -454,6 +454,29 @@
+ switch_table_bound_reg:
+         .long 2b, 3b, 4b, 3b
+         .p2align 4
++# the bound's register is loaded by `push k; ...; pop reg`, but the pushed word is overwritten through the
++# stack pointer before the pop: the register does not hold k. Discovery must not take k for the bound (it read 2
++# entries of 6 here); the constant is unreadable, so the table is sized by scanning
++case_switch_bound_reg_stack:
++        and eax, 7
++        push 1
++        mov dword ptr [esp], 5
++        pop ecx
++        cmp eax, ecx
++        ja 9f
++        jmp [switch_table_bound_reg_stack + eax * 4]
++2:      mov ecx, 50
++        ret
++3:      mov ecx, 51
++        ret
++4:      mov ecx, 52
++        ret
++9:      mov ecx, 59
++        ret
++        .p2align 2
++switch_table_bound_reg_stack:
++        .long 2b, 3b, 4b, 4b, 3b, 2b
++        .p2align 4
+ case_jump_ladder:
+         and eax, 3
+         lea edx, [ladder + eax * 8]

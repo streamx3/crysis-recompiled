@@ -1,0 +1,61 @@
+A windowed game gets its size: set before the restore from maximized and again once the restore has landed (Wayland); a 1280x800 game got the probe's 1280x720 window.
+--- a/runtime/win32/win.c
++++ b/runtime/win32/win.c
+@@ -385,6 +385,7 @@
+ /* the game's own resolution (its display mode: the renderer or DirectDraw set it with
+    host_window_resize), 0 x 0 before it sets one */
+ static int game_w, game_h;
++static int size_pending;                /* host_pump's tries left to give the window the game's size */
+ void host_game_size(int *w, int *h) { *w = game_w; *h = game_h; }
+ 
+ void host_window_resize(int w, int h)
+@@ -401,9 +402,21 @@
+            game asks for the desktop's own size (then it stays maximized, the picture fitted in it) */
+         int dw, dh;
+         host_desktop_size(&dw, &dh);
++        int on_sdl = pthread_equal(pthread_self(), sdl_thread);
++        /* the size first, then the restore: SDL keeps a size set while maximized as the size to restore
++           to; set after the restore, the probe window's 1280x720 came back instead [measured:
++           port/client/input r5 and r6, a 1280x800 windowed game in a 1280x720 window] */
++        SDL_SetWindowSize(window, points(w), points(h));
+         if ((SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED) && !(w == dw && h == dh))
+             SDL_RestoreWindow(window);
+-        SDL_SetWindowSize(window, points(w), points(h));
++        if (on_sdl) SDL_SyncWindow(window);
++        int ww = 0, wh = 0;
++        SDL_GetWindowSizeInPixels(window, &ww, &wh);
++        LOG(LOG_WIN, "host window: the game's %dx%d asked, the window is %dx%d pixels (flags %llx)", w, h, ww, wh,
++            (unsigned long long)SDL_GetWindowFlags(window));
++        /* on Wayland the restore still came later with SDL's old restore size (1280x720 [measured: r7]):
++           host_pump sets the game's size again once the window is neither maximized nor full screen */
++        if (!(w == dw && h == dh)) __atomic_store_n(&size_pending, 120, __ATOMIC_RELEASE);
+     }
+ }
+ 
+@@ -422,6 +435,7 @@
+     fullscreen = on;
+     if (on) screen_place();
+     SDL_SetWindowFullscreen(window, on);
++    SDL_SyncWindow(window);                     /* (settled before the windowed size is set: host_window_resize) */
+     LOG(LOG_ALWAYS, "display: the game asks for %s: the window %s", on ? "full screen" : "a window",
+         on ? "goes borderless at the desktop's size (the desktop mode is not changed)" : "leaves full screen");
+ }
+@@ -882,6 +896,18 @@
+     int fsp = __atomic_exchange_n(&fs_pending, -1, __ATOMIC_ACQ_REL);
+     if (fsp >= 0) fullscreen_apply(fsp);
+     if (__atomic_load_n(&clip_pending, __ATOMIC_ACQUIRE)) clip_apply();
++    if (window && __atomic_load_n(&size_pending, __ATOMIC_ACQUIRE) > 0 && !fullscreen) {
++        SDL_WindowFlags fl = SDL_GetWindowFlags(window);
++        if (!(fl & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN))) {
++            int ww = 0, wh = 0;
++            SDL_GetWindowSizeInPixels(window, &ww, &wh);
++            if (ww == game_w && wh == game_h) size_pending = 0;
++            else if (size_pending-- % 30 == 0) {
++                SDL_SetWindowSize(window, points(game_w), points(game_h));
++                LOG(LOG_WIN, "host window: %dx%d pixels, the game's %dx%d set again", ww, wh, game_w, game_h);
++            }
++        }
++    }
+     if (window)
+         SDL_SetWindowRelativeMouseMode(window, input_mouse_captured() != 0);
+     SDL_Event e;

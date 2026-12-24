@@ -1,0 +1,47 @@
+# x01 (merged2): find the pause menu's BACK TO MENU and its confirmation (from gameplay's beach save, LOAD GAME as g12),
+# then the main menu's QUIT and YES. Coordinates in back-buffer pixels (1280x800).
+wait 25
+shot x01-%n-menu
+move 230 290
+click
+wait 3
+move 350 430
+click
+wait 4
+move 900 286
+click
+wait 2
+move 904 624
+click
+wait 3
+until_log 300 loading time
+wait 8
+key Return 150
+wait 8
+shot x01-%n-loaded
+key Escape
+wait 3
+shot x01-%n-pause
+move 180 660
+wait 1
+shot x01-%n-hover-back-to-menu
+click
+wait 3
+shot x01-%n-after-back-to-menu
+move 518 437
+wait 1
+shot x01-%n-hover-yes
+click
+wait 15
+shot x01-%n-after-yes-15s
+wait 10
+shot x01-%n-after-yes-25s
+move 230 665
+wait 1
+click
+wait 3
+shot x01-%n-quit-dialog
+move 518 437
+wait 1
+log clicking YES now
+click

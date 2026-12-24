@@ -1,0 +1,38 @@
+# Combined run (port/client/merged): sound on, island loaded from the command line (-DEVMODE +map island; the menu's
+# START GAME is blocked by the 6-channel video sound buffer, REPORT.md), then scripted input IN the level: the key that
+# answers "PRESS ANY KEY TO CONTINUE" (instead of +hud_startPaused 0), 120 s in the level with back-buffer pictures,
+# Escape (the in-game menu) and back, then the console's quit. Coordinates are not needed.
+wait 40
+shot c20-before-key
+wait 2
+key Return
+wait 5
+shot c21-key-plus-5s
+wait 15
+shot c22-key-plus-20s
+wait 20
+shot c23-key-plus-40s
+wait 20
+shot c24-key-plus-60s
+wait 20
+shot c25-key-plus-80s
+wait 20
+shot c26-key-plus-100s
+wait 20
+shot c27-key-plus-120s
+wait 2
+key Escape
+wait 4
+shot c28-escape
+wait 2
+key Escape
+wait 4
+shot c29-escape-again
+wait 2
+key Grave
+wait 2
+type quit
+wait 1
+shot c30-console-quit
+wait 2
+key Return

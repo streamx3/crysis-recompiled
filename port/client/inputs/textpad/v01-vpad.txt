@@ -1,0 +1,28 @@
+# textpad v01: a virtual Xbox 360 pad (SDL's virtual joystick) in the main menu: plugged in at 20 s, buttons and sticks, unplugged
+wait 20
+attach
+wait 3
+press A 150
+wait 1
+press START 150
+wait 1
+axis LX 32000
+wait 0.5
+axis LX 0
+wait 0.5
+axis RT 30000
+wait 0.5
+axis RT 0
+wait 1
+press DOWN 150
+wait 1
+press DOWN 150
+wait 1
+press B 150
+wait 3
+detach
+wait 5
+attach
+wait 3
+press Y 150
+wait 2

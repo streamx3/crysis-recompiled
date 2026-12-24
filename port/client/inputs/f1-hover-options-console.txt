@@ -1,0 +1,56 @@
+# I1 (final): 1280x800 windowed game on a 1280x800 display. Hover each main-menu item, OPTIONS and back (Escape),
+# the console by its key, a harmless query whose answer goes to Game.log (r_VSync: a cvar the restricted console shows)
+until_frames 400
+wait 3
+shot 00-menu-start
+wait 1
+move 230 290
+wait 1
+shot 01-hover-single-player
+wait 1
+move 230 352
+wait 1
+shot 02-hover-multiplayer
+wait 1
+move 230 415
+wait 1
+shot 03-hover-mods
+wait 1
+move 230 478
+wait 1
+shot 04-hover-profile
+wait 1
+move 230 540
+wait 1
+shot 05-hover-options
+wait 1
+move 230 602
+wait 1
+shot 06-hover-credits
+wait 1
+move 230 665
+wait 1
+shot 07-hover-quit
+wait 1
+move 230 540
+wait 1
+click
+wait 3
+shot 08-options-screen
+wait 1
+key Escape
+wait 3
+shot 09-back-to-menu
+wait 1
+key Grave
+wait 1.5
+shot 10-console-open
+wait 1
+type r_VSync
+key Return
+wait 1
+shot 11-console-query
+wait 1
+key Grave
+wait 1.5
+shot 12-console-closed

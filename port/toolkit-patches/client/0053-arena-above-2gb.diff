@@ -1,0 +1,291 @@
+runtime: option arena_high (PORT_ARENA_HIGH): a second range of program memory from 0x80000000 to 0xffff0000, used by VirtualAlloc and the heaps once the low range is full (stacks and module images stay low, 64 MB of the low range kept for stacks); the highest address and the virtual-memory figures say 4 GB as 64-bit Windows does for a large-address-aware program; the places that assumed addresses below 2 GB changed
+diff -ruN '--exclude=__pycache__' '--exclude=build' 07/toolkit/runtime/win32/kernel32x.c 08/toolkit/runtime/win32/kernel32x.c
+--- a/runtime/win32/kernel32x.c
++++ b/runtime/win32/kernel32x.c
+@@ -226,7 +226,9 @@
+     W16(b, 0);                          /* PROCESSOR_ARCHITECTURE_INTEL */
+     W32(b + 4, 4096);
+     W32(b + 8, 0x10000);
+-    W32(b + 12, 0x7ffeffffu);
++    /* lpMaximumApplicationAddress: 2 GB less 64 KB; with the range above 2 GB what 64-bit Windows tells
++       a large-address-aware 32-bit program */
++    W32(b + 12, mem_high() ? ARENA_HIGH_END - 1 : 0x7ffeffffu);
+     uint32_t n = cpu_count();
+     W32(b + 16, cpu_mask());
+     W32(b + 20, (uint32_t)n);
+@@ -272,7 +274,7 @@
+     W32(b + 12, (mb / 4 * 3) << 20);
+     W32(b + 16, (mb * 2) << 20);
+     W32(b + 20, (mb / 2 * 3) << 20);
+-    W32(b + 24, 0x7ffe0000u);
++    W32(b + 24, mem_high() ? ARENA_HIGH_END - 0x10000u : 0x7ffe0000u);
+     W32(b + 28, 0x60000000u);
+     return 0;
+ }
+diff -ruN '--exclude=__pycache__' '--exclude=build' 07/toolkit/runtime/win32/main.c 08/toolkit/runtime/win32/main.c
+--- a/runtime/win32/main.c
++++ b/runtime/win32/main.c
+@@ -596,7 +596,7 @@
+         extern void vm_zero(uint32_t a, uint32_t n);
+         vm_zero(stack, stack_size);     /* (fresh as a new stack; already left out of the hashes) */
+     } else {
+-        stack = vm_alloc(0, stack_size, 0);
++        stack = vm_alloc_low(stack_size);   /* (stacks stay below 2 GB: mem.c, the ranges) */
+         if (!stack)
+             fatal("no memory for a thread stack");
+         extern void mem_mark_stack(uint32_t base);
+@@ -1573,12 +1573,13 @@
+                 uint32_t at = pa[k];
+                 int bad = 0;
+                 for (int d = 0; d < pdepth[k] && !bad; d++) {
+-                    if (at < 0x10000u || at > 0x80000000u - 4) { bad = 1; break; }
++                    uint32_t top = mem_high() ? ARENA_HIGH_END : 0x80000000u;   /* (program memory's end) */
++                    if (at < 0x10000u || at > top - 4) { bad = 1; break; }
+                     uint32_t p = R32(at);
+-                    if (p < 0x10000u || p >= 0x80000000u) bad = 1;
++                    if (p < 0x10000u || p >= top) bad = 1;
+                     at = p + poff[k][d];
+                 }
+-                if (bad || (pdepth[k] && (at < 0x10000u || at > 0x80000000u - 4 * pn[k]))) {
++                if (bad || (pdepth[k] && (at < 0x10000u || at > (mem_high() ? ARENA_HIGH_END : 0x80000000u) - 4 * pn[k]))) {
+                     o += snprintf(line + o, sizeof line - o, " %08x>-", pa[k]);
+                     continue;
+                 }
+diff -ruN '--exclude=__pycache__' '--exclude=build' 07/toolkit/runtime/win32/mem.c 08/toolkit/runtime/win32/mem.c
+--- a/runtime/win32/mem.c
++++ b/runtime/win32/mem.c
+@@ -1,4 +1,5 @@
+-/* Memory the program sees: everything below 2 GB in one reserved arena.
++/* Memory the program sees: everything below 2 GB in one reserved arena, and (option arena_high) a
++   second one from 2 GB up to just under 4 GB.
+    VirtualAlloc-style regions (64 KB granular, zero-filled) and Windows-style heaps on top.
+    Allocation is deterministic: the same calls give the same addresses on every run. */
+ #define _GNU_SOURCE
+@@ -8,6 +9,7 @@
+ #include <string.h>
+ #include <sys/mman.h>
+ #include "runtime.h"
++#include "options.h"
+ 
+ static pthread_mutex_t mem_lock = PTHREAD_MUTEX_INITIALIZER;
+ /* virtual-memory and heap operations so far: a port's check can tell whether a call grew or freed
+@@ -19,6 +21,40 @@
+ typedef struct { uint32_t base, size, owner; } Region;   /* owner: 0, or 1 + the id of the heap whose segment it is */
+ static Region *regions;
+ static int nregions, cap_regions;
++static uint64_t mapped[2];              /* bytes handed out in the low and in the high range (mem_lock) */
++static int mapped_n[2];                 /* ... and regions */
++
++/* THE RANGES. Program memory is the arena from ARENA_START to ARENA_END, below 2 GB, and with the
++   option arena_high (a port's default: PORT_ARENA_HIGH) a second one from ARENA_HIGH_START (2 GB) to
++   ARENA_HIGH_END (64 KB under 4 GB): what 64-bit Windows gives a 32-bit program that is
++   large-address-aware beyond its first 2 GB. Between the two lie the stand-in system DLLs, the heap
++   handles and the thunks (runtime.h), which stay where they are, so no address of the program's
++   memory is taken for one of those.
++   A request without an address (VirtualAlloc, a heap's segment) is served from the low range while it
++   has room, then from the high one. What has an address of its own (the module images) and the thread
++   stacks stay in the low range; so that threads can still be made when the program has filled it,
++   requests without an address leave its last PORT_ARENA_LOW_RESERVE bytes (64 MB) alone until the high
++   range is full too. */
++#ifndef PORT_ARENA_HIGH
++#define PORT_ARENA_HIGH 0
++#endif
++#ifndef PORT_ARENA_LOW_RESERVE
++#define PORT_ARENA_LOW_RESERVE 0x04000000u
++#endif
++static int high_on;
++
++int mem_high(void) { return high_on; }
++int mem_in_arena(uint32_t a)
++{
++    return (a >= ARENA_START && a < ARENA_END) || (high_on && a >= ARENA_HIGH_START && a < ARENA_HIGH_END);
++}
++/* [base, base + size) lies inside one of the ranges */
++static int range_holds(uint32_t base, uint64_t size)
++{
++    return (base >= ARENA_START && base + size <= ARENA_END) ||
++           (high_on && base >= ARENA_HIGH_START && base + size <= ARENA_HIGH_END);
++}
++static uint32_t range_max(void) { return high_on ? ARENA_HIGH_END - ARENA_HIGH_START : ARENA_END - ARENA_START; }
+ 
+ void mem_init(void)
+ {
+@@ -26,6 +62,17 @@
+                    MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
+     if (m != (void *)(uintptr_t)ARENA_START)
+         fatal("cannot reserve program memory at %08x: %s", ARENA_START, strerror(errno));
++    if (option_bool("arena_high", PORT_ARENA_HIGH)) {
++        m = mmap((void *)(uintptr_t)ARENA_HIGH_START, ARENA_HIGH_END - ARENA_HIGH_START, PROT_READ | PROT_WRITE,
++                 MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
++        high_on = m == (void *)(uintptr_t)ARENA_HIGH_START;
++        if (high_on)
++            LOG(LOG_ALWAYS, "program memory: %08x-%08x (%u MB) and %08x-%08x (%u MB)", ARENA_START, ARENA_END,
++                (ARENA_END - ARENA_START) >> 20, ARENA_HIGH_START, ARENA_HIGH_END, (ARENA_HIGH_END - ARENA_HIGH_START) >> 20);
++        else
++            LOG(LOG_ALWAYS, "program memory: the range %08x-%08x cannot be reserved (%s): the range below 2 GB only",
++                ARENA_HIGH_START, ARENA_HIGH_END, strerror(errno));
++    }
+     process_heap = heap_create(0, 0);
+ }
+ 
+@@ -57,36 +104,56 @@
+     regions[i].size = size;
+     regions[i].owner = owner;
+     nregions++;
++    mapped[base >= ARENA_HIGH_START] += size;
++    mapped_n[base >= ARENA_HIGH_START]++;
+ }
+ 
+ /* region k goes back to the arena: its pages are dropped (they read as zero when it is handed out again) */
+ static void region_remove(int k)
+ {
+     madvise((void *)(uintptr_t)regions[k].base, regions[k].size, MADV_DONTNEED);
++    mapped[regions[k].base >= ARENA_HIGH_START] -= regions[k].size;
++    mapped_n[regions[k].base >= ARENA_HIGH_START]--;
+     memmove(&regions[k], &regions[k + 1], (nregions - k - 1) * sizeof *regions);
+     nregions--;
+ }
+ 
+-static uint32_t region_place(uint32_t size)
++/* the lowest hole of `size` bytes in [lo, hi), 64 KB aligned: its start, or 0 */
++static uint32_t place_in(uint32_t lo, uint32_t hi, uint32_t size)
+ {
+-    uint32_t cand = ARENA_START;
+-    for (int i = 0; i < nregions; i++) {
+-        if (regions[i].base >= cand + size)
++    uint64_t cand = lo;
++    int a = 0, b = nregions;
++    while (a < b) {                     /* the first region that ends above lo */
++        int mid = (a + b) / 2;
++        if ((uint64_t)regions[mid].base + regions[mid].size <= lo) a = mid + 1; else b = mid;
++    }
++    for (int i = a; i < nregions; i++) {
++        if (regions[i].base >= hi || regions[i].base >= cand + size)
+             break;
+-        uint32_t end = (regions[i].base + regions[i].size + GRAN - 1) & ~(GRAN - 1);
++        uint64_t end = ((uint64_t)regions[i].base + regions[i].size + GRAN - 1) & ~(uint64_t)(GRAN - 1);
+         if (end > cand)
+             cand = end;
+     }
+-    if ((uint64_t)cand + size > ARENA_END)
+-        return 0;
+-    return cand;
++    return cand + size <= hi ? (uint32_t)cand : 0;
+ }
+ 
+-uint32_t vm_alloc(uint32_t addr, uint32_t size, int reserve_only)
++/* where a request without an address goes (the ranges' comment above); low_only: a thread's stack */
++static uint32_t region_place(uint32_t size, int low_only)
++{
++    uint32_t a;
++    if (!high_on || low_only)
++        return place_in(ARENA_START, ARENA_END, size);
++    if ((a = place_in(ARENA_START, ARENA_END - PORT_ARENA_LOW_RESERVE, size)) != 0)
++        return a;
++    if ((a = place_in(ARENA_HIGH_START, ARENA_HIGH_END, size)) != 0)
++        return a;
++    return place_in(ARENA_START, ARENA_END, size);
++}
++
++static uint32_t vm_alloc_at(uint32_t addr, uint32_t size, int low_only)
+ {
+     __atomic_fetch_add(&mem_heap_ops, 1, __ATOMIC_RELAXED);
+-    (void)reserve_only;
+-    if (!size || size > ARENA_END - ARENA_START)   /* (a size near 4 GB rounded to 0: an address in use) */
++    if (!size || size > range_max())    /* (a size near 4 GB rounded to 0: an address in use) */
+         return 0;
+     pthread_mutex_lock(&mem_lock);
+     uint32_t r = 0;
+@@ -99,19 +166,19 @@
+         } else {
+             uint32_t base = addr & ~(GRAN - 1);
+             uint64_t end = ((uint64_t)addr + size + 0xfff) & ~(uint64_t)0xfff;
+-            uint32_t sz = end - base > ARENA_END ? 0 : (uint32_t)(end - base);
++            uint32_t sz = end - base > range_max() ? 0 : (uint32_t)(end - base);
+             int clash = 0;
+             for (int i = 0; i < nregions; i++)
+-                if (regions[i].base < base + sz && base < regions[i].base + regions[i].size)
++                if (regions[i].base < (uint64_t)base + sz && base < (uint64_t)regions[i].base + regions[i].size)
+                     clash = 1;
+-            if (sz && !clash && base >= ARENA_START && (uint64_t)base + sz <= ARENA_END) {
++            if (sz && !clash && range_holds(base, sz)) {
+                 region_insert(base, sz, 0);
+                 r = base;
+             }
+         }
+     } else {
+         uint32_t sz = (size + 0xfff) & ~0xfffu;
+-        uint32_t base = region_place(sz);
++        uint32_t base = region_place(sz, low_only);
+         if (base) {
+             region_insert(base, sz, 0);
+             r = base;
+@@ -122,6 +189,31 @@
+     return r;
+ }
+ 
++uint32_t vm_alloc(uint32_t addr, uint32_t size, int reserve_only)
++{
++    (void)reserve_only;
++    return vm_alloc_at(addr, size, 0);
++}
++/* a thread's stack: below 2 GB always */
++uint32_t vm_alloc_low(uint32_t size) { return vm_alloc_at(0, size, 1); }
++
++/* bytes of program memory handed out (every region: VirtualAlloc's, heap segments, stacks, DLL images
++   inside the arena), and bytes the range(s) still have free */
++uint64_t mem_mapped(void)
++{
++    pthread_mutex_lock(&mem_lock);
++    uint64_t n = mapped[0] + mapped[1];
++    pthread_mutex_unlock(&mem_lock);
++    return n;
++}
++uint64_t mem_room(void)
++{
++    pthread_mutex_lock(&mem_lock);
++    uint64_t n = ARENA_END - ARENA_START - mapped[0] + (high_on ? ARENA_HIGH_END - ARENA_HIGH_START - mapped[1] : 0);
++    pthread_mutex_unlock(&mem_lock);
++    return n;
++}
++
+ /* A moved table (TABLES in the build config) ends right before a page the program cannot
+    touch: one entry too many stops the game with a memory fault instead of overwriting whatever
+    follows. The page lies in the gap regions leave before the next 64 KB boundary, so no region
+@@ -305,7 +397,7 @@
+     uint32_t min = (need + 16 + 0xffff) & ~0xffffu, sz = heap_step(h->bytes), seg;
+     if (sz < min)
+         sz = min;
+-    while (!(seg = region_place(sz)) && sz > min)
++    while (!(seg = region_place(sz, 0)) && sz > min)
+         sz = sz / 2 > min ? (sz / 2 + 0xffff) & ~0xffffu : min;
+     if (!seg)
+         return 0;
+@@ -425,7 +517,7 @@
+ 
+ static int valid_block(uint32_t p)
+ {
+-    return p >= ARENA_START + 8 && p < ARENA_END && (R32(p - 4) & F_USED);
++    return p >= 8 && mem_in_arena(p - 8) && mem_in_arena(p - 1) && (R32(p - 4) & F_USED);
+ }
+ 
+ /* HeapValidate: with a pointer, whether it is a block of that heap that is allocated (Windows: the
+diff -ruN '--exclude=__pycache__' '--exclude=build' 07/toolkit/runtime/win32/runtime.h 08/toolkit/runtime/win32/runtime.h
+--- a/runtime/win32/runtime.h
++++ b/runtime/win32/runtime.h
+@@ -173,6 +173,15 @@
+ /* ------------------------------------------------------------------ memory */
+ #define ARENA_START PORT_ARENA_START   /* above the translated modules (port.h) */
+ #define ARENA_END   0x74000000u   /* below the stand-in system DLLs (sysdlls[], kernel32.c: 0x75000000 up) */
++/* the second range (option arena_high, mem.c): 2 GB up to where 64-bit Windows ends the address space
++   of a large-address-aware 32-bit program (its last 64 KB cannot be used there either) */
++#define ARENA_HIGH_START 0x80000000u
++#define ARENA_HIGH_END   0xffff0000u
++int mem_high(void);                 /* 1: the second range is in use */
++int mem_in_arena(uint32_t a);       /* a lies in the program memory's range(s) */
++uint32_t vm_alloc_low(uint32_t size);   /* as vm_alloc(0, size, 0), below 2 GB always (thread stacks) */
++uint64_t mem_mapped(void);          /* bytes of program memory handed out (every region) */
++uint64_t mem_room(void);            /* bytes the range(s) still have free */
+ #define THUNK_BASE  0x7f000000u
+ #define THUNK_MAX   0x10000u
+ void mem_init(void);

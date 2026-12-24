@@ -1,0 +1,59 @@
+Measurement aid (port/client/input): the port's scripted input can ask the bridge for a back-buffer picture of the next presented frame (d3d9_shot_request).
+--- a/runtime/d3d9/d3d9.c
++++ b/runtime/d3d9/d3d9.c
+@@ -870,8 +870,27 @@
+     return shot.raw && shot.frame == frame_count && shot_write(path);
+ }
+ 
++/* A picture asked for by the port's own code (port/client/input: its scripted input takes one at a
++   moment of its script): d3d9_shot_request(path) from any thread; the back buffer of the next presented
++   frame is written to path. Measurement only. */
++static pthread_mutex_t shot_req_lock = PTHREAD_MUTEX_INITIALIZER;
++static char shot_req[1024];
++void d3d9_shot_request(const char *path)
++{
++    pthread_mutex_lock(&shot_req_lock);
++    snprintf(shot_req, sizeof shot_req, "%s", path);
++    pthread_mutex_unlock(&shot_req_lock);
++}
++static int shot_req_pending(void)
++{
++    pthread_mutex_lock(&shot_req_lock);
++    int r = shot_req[0] != 0;
++    pthread_mutex_unlock(&shot_req_lock);
++    return r;
++}
++
+ /* before a present: is a picture of this frame wanted? (1: <PORT>_SHOT's, written at once to the
+-   user folder; 2: --shot's, kept for d3d_write_png; 3: both) */
++   user folder; 2: --shot's, kept for d3d_write_png; 4: d3d9_shot_request's; or several) */
+ long input_script_mark_frame(void);
+ static int shot_wanted(void)
+ {
+@@ -888,7 +907,7 @@
+             while (*p == ',' || *p == ' ') p++;
+         }
+     }
+-    int hit = 0;
++    int hit = shot_req_pending() ? 4 : 0;
+     long mark = nwant ? input_script_mark_frame() : -1;
+     for (int i = 0; i < nwant; i++)
+         hit |= rel[i] ? mark >= 0 && want[i] + (unsigned long)mark == frame_count + 1 : want[i] == frame_count + 1;
+@@ -898,7 +917,16 @@
+ /* the back buffer bb of device dev read, and saved as <PORT>_SHOT asks */
+ static void shot_take(void *dev, void *bb, int wanted)
+ {
+-    if (!shot_read(dev, bb) || !(wanted & 1)) return;
++    if (!shot_read(dev, bb)) return;
++    if (wanted & 4) {
++        char req[1024];
++        pthread_mutex_lock(&shot_req_lock);
++        snprintf(req, sizeof req, "%s", shot_req);
++        shot_req[0] = 0;
++        pthread_mutex_unlock(&shot_req_lock);
++        if (req[0]) shot_write(req);
++    }
++    if (!(wanted & 1)) return;
+     char path[1200];
+     snprintf(path, sizeof path, "%s/shot_%lu.png", user_dir, frame_count + 1);
+     shot_write(path);

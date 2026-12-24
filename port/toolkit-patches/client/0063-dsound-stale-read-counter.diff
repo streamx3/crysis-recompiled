@@ -1,0 +1,138 @@
+runtime dsound.c: count stale reads (blocks of a looping buffer that the play position passes again before the program rewrote them, i.e. underruns of a streaming writer such as FMOD's mixer) and log them, plus a mixer line every 10 s of output; a measurement, nothing played changes
+--- a/runtime/win32/dsound.c
++++ b/runtime/win32/dsound.c
+@@ -102,6 +102,7 @@
+ }
+ 
+ /* ------------------------------------------------------------------ state */
++#define STALE_NBLK 64             /* blocks per buffer for the stale-read counter */
+ typedef struct Pcm {              /* sample memory shared by a buffer and its duplicates */
+     int refs;
+     uint32_t mem, bytes;
+@@ -142,6 +143,10 @@
+     /* position notifications (CTRLPOSITIONNOTIFY): byte offsets and the events they set */
+     uint32_t objnotify, nnotes;
+     struct Note { uint32_t off, ev; } *notes;
++    /* stale-read counter (a measurement, changes nothing that is played): see stale_left() */
++    uint8_t wr[STALE_NBLK];       /* per block: written by Unlock since the play position last left it */
++    int stale_armed, stale_run;
++    uint64_t stale_blocks, stale_events, left_blocks;
+ } Buf;
+ 
+ struct DS {
+@@ -513,6 +518,55 @@
+     return ((uint64_t)b->freq << 32) / (uint64_t)rate;
+ }
+ 
++/* Stale-read counter: how often the play position plays data the program has not rewritten since it last
++   played it, in a looping buffer the program keeps refilling (a streaming buffer, such as FMOD's mixing
++   buffer). On Windows that is what a writer that falls behind causes (the old block is heard again: an
++   underrun); here it measures whether the program's mixer thread keeps ahead of our consumption. The buffer is
++   cut in STALE_NBLK equal blocks (only buffers whose frame count divides evenly, at least STALE_NBLK frames).
++   Armed by the first Unlock while the buffer plays looping (all blocks counted as written then: the program
++   filled it before Play); Unlock marks every block its regions touch; each block the play position leaves is
++   either written (cleared for the next pass) or stale (counted; a run of stale blocks is one event). Logged as
++   it happens (at most once a second) and every 10 s of mixed output. */
++static double stale_logged_ms;
++static void stale_left(Buf *b, uint64_t p0, int wraps)
++{
++    if (!b->stale_armed)
++        return;
++    uint32_t bf = b->frames / STALE_NBLK;
++    uint64_t a = (p0 >> 32) / bf, z = ((b->pos >> 32) + (uint64_t)wraps * b->frames) / bf;
++    uint64_t before = b->stale_blocks;
++    for (uint64_t k = a; k < z; k++) {
++        uint32_t i = (uint32_t)(k % STALE_NBLK);
++        b->left_blocks++;
++        if (b->wr[i]) {
++            b->wr[i] = 0;
++            b->stale_run = 0;
++        } else {
++            b->stale_blocks++;
++            if (!b->stale_run)
++                b->stale_events++;
++            b->stale_run = 1;
++        }
++    }
++    if (b->stale_blocks != before) {
++        double t = now_ms();
++        if (t - stale_logged_ms >= 1000.0) {
++            stale_logged_ms = t;
++            LOG(LOG_ALWAYS, "dsound: buffer #%d played %llu block(s) of %u frames again that the program had not "
++                "rewritten (stale-read events %llu, stale blocks %llu of %llu left)", b->id,
++                (unsigned long long)(b->stale_blocks - before), bf, (unsigned long long)b->stale_events,
++                (unsigned long long)b->stale_blocks, (unsigned long long)b->left_blocks);
++        }
++    }
++}
++
++static void stale_written(Buf *b, uint32_t off, uint32_t n)
++{
++    uint32_t bf = b->frames / STALE_NBLK, f0 = off / b->block, f1 = (off + n + b->block - 1) / b->block;
++    for (uint32_t k = f0 / bf; n && k <= (f1 - 1) / bf && k < STALE_NBLK; k++)
++        b->wr[k] = 1;
++}
++
+ /* A one-shot that reaches its end stops and goes back to the start (as Wine does; the game
+    always sets the position before Play anyway). */
+ static void notify_pass(Buf *b, uint32_t a, uint32_t z, int wrapped, int stopped);
+@@ -545,6 +599,7 @@
+     unsigned __int128 end = (unsigned __int128)b->frames << 32;
+     if (p < end) {
+         b->pos = (uint64_t)p;
++        stale_left(b, p0, 0);
+         notify_moved(b, p0, 0);
+     } else if (b->looping && b->loops_left > 0 && p / end > (unsigned __int128)b->loops_left) {
+         stop_at_end(b);                 /* (a counted loop played out) */
+@@ -552,6 +607,7 @@
+         if (b->loops_left > 0 && (b->loops_left -= (int)(p / end)) == 0)
+             b->looping = 0;
+         b->pos = (uint64_t)(p % end);
++        stale_left(b, p0, (int)(p / end));
+         notify_moved(b, p0, 1);
+     } else
+         stop_at_end(b);
+@@ -786,6 +842,7 @@
+                 b->looping = 0;             /* (a counted loop: the last pass) */
+         }
+     }
++    stale_left(b, p0, wraps);
+     notify_moved(b, p0, wraps > 0);
+     snapshot(b, base, moved < merge_span);
+ }
+@@ -809,6 +866,18 @@
+     rv_bus = NULL;
+     if (reverb)
+         rv_process(out, rv_buf, frames);
++    if (out && rate > 0 && (out_frames + (uint64_t)frames) / (10ull * (uint64_t)rate) != out_frames / (10ull * (uint64_t)rate)) {
++        int np = 0;
++        uint64_t ev = 0, sb = 0, lb = 0;
++        for (Buf *b = bufs; b; b = b->next)
++            if (!b->primary) {
++                np += b->playing;
++                ev += b->stale_events; sb += b->stale_blocks; lb += b->left_blocks;
++            }
++        LOG(LOG_SOUND, "dsound mixer: %.0f s mixed at %d Hz, %d buffer(s) playing, stale-read events %llu, stale "
++            "blocks %llu of %llu left", (double)(out_frames + (uint64_t)frames) / rate, rate, np,
++            (unsigned long long)ev, (unsigned long long)sb, (unsigned long long)lb);
++    }
+     out_frames += (uint64_t)frames;
+     out_rate = rate;
+ }
+@@ -1683,6 +1752,16 @@
+             BUFNAME(b), p1, n1, p2, n2, mem, b->bytes);
+         return DSERR_INVALIDPARAM;
+     }
++    if (!b->stale_armed && b->playing && b->looping && b->frames >= STALE_NBLK && b->frames % STALE_NBLK == 0) {
++        b->stale_armed = 1;
++        memset(b->wr, 1, sizeof b->wr);
++    }
++    if (b->stale_armed) {
++        if (p1 && n1)
++            stale_written(b, p1 - mem, n1);
++        if (p2 && n2)
++            stale_written(b, p2 - mem, n2);
++    }
+     VLOG("IDirectSoundBuffer::Unlock(%s, %08x+%u, %08x+%u)", BUFNAME(b), p1, n1, p2, n2);
+     return DS_OK;
+ }

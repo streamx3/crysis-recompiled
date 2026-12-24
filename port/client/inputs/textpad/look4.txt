@@ -1,0 +1,15 @@
+until_frames 400
+wait 3
+move 119 520
+wait 1
+click
+wait 3
+move 230 366
+wait 1
+click
+wait 3
+move 783 212
+wait 1
+click
+wait 3
+shot graphics

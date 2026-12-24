@@ -1,0 +1,90 @@
+winapi: with the runtime's range above 2 GB in use GlobalMemoryStatus(Ex) report 4 GB less 128 KB of virtual memory and what the ranges have free; the mapped figure counts every region (the table of 1,024 missed the rest once a heap had many segments)
+diff -ruN 07/src/winapi/k32_extra.c 08/src/winapi/k32_extra.c
+--- a/src/winapi/k32_extra.c
++++ b/src/winapi/k32_extra.c
+@@ -114,7 +114,10 @@
+ /* ================================================================ memory and process figures */
+ /* host memory from sysinfo(2); physical figures capped at 4 GB (a 32-bit Windows box), page file =
+    physical + swap (each capped), virtual = the 2 GB user space of 32-bit XP (0x7ffe0000, what GetVersion's
+-   XP answer implies even though the exe is large-address aware) minus what the program has mapped. */
++   XP answer implies even though the exe is large-address aware) minus what the program has mapped.
++   With the runtime's range above 2 GB in use (option arena_high) virtual = 4 GB less 128 KB (0xfffe0000),
++   what 64-bit Windows reports to a large-address-aware 32-bit program (the engine's "4095MB virtual memory"
++   under Proton), and available = what the two ranges still have free. */
+ #define GB4 0x100000000ull
+ static uint32_t mem_load;            /* percent in use, from the host's uncapped figures */
+ static void host_mem(uint64_t *tot, uint64_t *avail, uint64_t *ptot, uint64_t *pavail)
+@@ -141,43 +144,45 @@
+     if (sf > st) sf = st;
+     *tot = t; *avail = a; *ptot = t + st; *pavail = a + sf;
+ }
+-static uint64_t guest_mapped(void)
++/* (mem_mapped: every region; mem_ranges with a table of 1,024 missed the rest once a heap had many segments) */
++static uint64_t guest_mapped(void) { return mem_mapped(); }
++#define VIRT_TOTAL (mem_high() ? 0xfffe0000ull : 0x7ffe0000ull)
++static uint64_t virt_avail(void)
+ {
+-    uint32_t b[1024], s[1024];
+-    int n = mem_ranges(b, s, 1024);
+-    uint64_t sum = 0;
+-    for (int i = 0; i < n; i++) sum += s[i];
+-    return sum;
++    if (mem_high())
++        return mem_room();
++    uint64_t used = guest_mapped();
++    return used < VIRT_TOTAL ? VIRT_TOTAL - used : 0;
+ }
+-#define VIRT_TOTAL 0x7ffe0000ull
+ API(KERNEL32, GlobalMemoryStatusEx, 1)
+ {
+     uint32_t p = ARG(0);
+     if (R32(p) != 64) { set_last_error(87); return 0; }     /* dwLength must be sizeof(MEMORYSTATUSEX) */
+     uint64_t t, a, pt, pa;
+     host_mem(&t, &a, &pt, &pa);
+-    uint64_t used = guest_mapped();
+     W32(p + 4, mem_load);                                    /* dwMemoryLoad */
+     W64(p + 8, t);  W64(p + 16, a);
+     W64(p + 24, pt); W64(p + 32, pa);
+-    W64(p + 40, VIRT_TOTAL); W64(p + 48, used < VIRT_TOTAL ? VIRT_TOTAL - used : 0);
++    W64(p + 40, VIRT_TOTAL); W64(p + 48, virt_avail());
+     W64(p + 56, 0);                                          /* ullAvailExtendedVirtual: always 0 */
+     return 1;
+ }
+ /* the runtime's GlobalMemoryStatus (weak) answers PORT_MEMORY_MB; this one is the host's, with Windows'
+-   rule for 32-bit callers: every figure capped at 2 GB - 1 (MEMORYSTATUS has SIZE_T fields) */
++   rule for 32-bit callers: every figure capped at 2 GB - 1 (MEMORYSTATUS has SIZE_T fields); a program
++   linked large-address-aware gets them up to 4 GB - 1 (the function's documentation, as remembered: not
++   verified on Windows here), which is what the range above 2 GB stands for */
+ API(KERNEL32, GlobalMemoryStatus, 1)
+ {
+     uint32_t p = ARG(0);
+     uint64_t t, a, pt, pa;
+     host_mem(&t, &a, &pt, &pa);
+-    uint64_t used = guest_mapped();
+-#define CAP2(v) ((uint32_t)((v) > 0x7fffffffull ? 0x7fffffffull : (v)))
++    uint64_t cap = mem_high() ? 0xffffffffull : 0x7fffffffull;
++#define CAP2(v) ((uint32_t)((v) > cap ? cap : (v)))
+     W32(p, 32);
+     W32(p + 4, mem_load);
+     W32(p + 8, CAP2(t)); W32(p + 12, CAP2(a));
+     W32(p + 16, CAP2(pt)); W32(p + 20, CAP2(pa));
+-    W32(p + 24, (uint32_t)VIRT_TOTAL); W32(p + 28, (uint32_t)(used < VIRT_TOTAL ? VIRT_TOTAL - used : 0));
++    W32(p + 24, (uint32_t)VIRT_TOTAL); W32(p + 28, (uint32_t)virt_avail());
+ #undef CAP2
+     return 0;
+ }
+diff -ruN 07/src/winapi/psapi_dbghelp.c 08/src/winapi/psapi_dbghelp.c
+--- a/src/winapi/psapi_dbghelp.c
++++ b/src/winapi/psapi_dbghelp.c
+@@ -34,10 +34,7 @@
+     if (h != 0xffffffffu) { set_last_error(6); return 0; }
+     if (cb < 40) { set_last_error(24); return 0; }     /* ERROR_BAD_LENGTH */
+     static uint64_t peak_priv;
+-    uint32_t b[1024], s[1024];
+-    int n = mem_ranges(b, s, 1024);
+-    uint64_t priv = 0;
+-    for (int i = 0; i < n; i++) priv += s[i];
++    uint64_t priv = mem_mapped();       /* (every region: mem_ranges with a table of 1,024 missed the rest) */
+     if (priv > peak_priv) peak_priv = priv;
+     struct rusage ru;
+     getrusage(RUSAGE_SELF, &ru);

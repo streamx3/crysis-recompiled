@@ -1,0 +1,45 @@
+translator: write every discovery error and note (discovery.txt) and every switch with how its size was found (switches.txt) into the output; the log shows only the first 20 errors and 40 notes
+--- a/translator/discover.py
++++ b/translator/discover.py
+@@ -129,6 +129,7 @@
+         self.insns = {}           # addr -> Insn
+         self.jtables = {}         # jmp addr -> [targets]
+         self.jt_info = {}         # jmp addr -> (table, count, how)
++        self.jt_how = {}          # jmp addr -> how its targets were found (also for jumps without a table)
+         self.tails = {}           # insn addr -> function entry reached without a call
+         self.calls = set()        # direct call targets
+         self.code_imms = set()    # immediates pointing into .text
+@@ -496,6 +497,7 @@
+                     elif jt:
+                         table, count, targets, how = jt
+                         f.jtables[a] = targets
++                        f.jt_how[a] = how
+                         if table is not None:   # (a copy run's jump has no table in memory)
+                             f.jt_info[a] = (table, count, how)
+                             self.table_ends.add(table + 4 * count)
+--- a/translator/recomp.py
++++ b/translator/recomp.py
+@@ -434,6 +434,23 @@
+     with out_file(os.path.join(out, 'rejected.txt')) as fh:
+         for a, why in sorted(disc.rejected.items()):
+             fh.write('%08x %s\n' % (a, why[0] if why else '?'))
++    # every switch discovery read: the jump, its function, the table (or - for a jump into a run of code or a
++    # jump ladder, which have none), the number of entries and how the number was found; work tools check the
++    # numbers against the relocations (a table's entries are relocated words)
++    with out_file(os.path.join(out, 'switches.txt')) as fh:
++        for e in sorted(funcs):
++            f = funcs[e]
++            for a in sorted(f.jtables):
++                table, count, how = f.jt_info.get(a, (None, len(f.jtables[a]), f.jt_how.get(a, '?')))
++                fh.write('%08x %08x %s %d %s\n' % (a, e, '%08x' % table if table is not None else '-', count, how))
++    # every discovery error and note (the lines above show the first 20 and 40 only)
++    with out_file(os.path.join(out, 'discovery.txt')) as fh:
++        for e in sorted(errs):
++            fh.write('error in %08x at %08x: %s\n' % e)
++        for e in sorted(e for e, f in funcs.items() if e not in f.insns):
++            fh.write('no code at entry %08x\n' % e)
++        for l in dict.fromkeys(disc.log):   # (a body traversed again logs its note again)
++            fh.write(l + '\n')
+ 
+     prog = Program(img, funcs, disc.noreturn, host, cfg.NORETURN_IMPORTS,
+                    getattr(cfg, 'NONLOCAL_JUMPS', []))

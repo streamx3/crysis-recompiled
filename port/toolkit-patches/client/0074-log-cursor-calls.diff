@@ -1,0 +1,27 @@
+Measurement aid: ShowCursor (with its count), SetCursor and SetCursorPos are logged (LOG_WIN).
+--- a/runtime/win32/user32.c
++++ b/runtime/win32/user32.c
+@@ -1146,7 +1146,7 @@
+ 
+ void host_mouse_where(int *x, int *y) { *x = cursor_x; *y = cursor_y; }
+ API(USER32, GetCursorPos, 1) { W32(ARG(0), (uint32_t)cursor_x); W32(ARG(0) + 4, (uint32_t)cursor_y); return 1; }
+-API(USER32, SetCursorPos, 2) { cursor_x = (int32_t)ARG(0); cursor_y = (int32_t)ARG(1); return 1; }
++API(USER32, SetCursorPos, 2) { LOG(LOG_WIN, "SetCursorPos(%d, %d)", (int)ARG(0), (int)ARG(1)); cursor_x = (int32_t)ARG(0); cursor_y = (int32_t)ARG(1); return 1; }
+ 
+ /* ------------------------------------------------------------------ raw input
+    RegisterRawInputDevices: the program asks for the keyboard (usage page 1, usage 6) and the mouse
+--- a/runtime/win32/user32x.c
++++ b/runtime/win32/user32x.c
+@@ -336,10 +336,11 @@
+ API(USER32, DestroyIcon, 1) { return 1; }
+ API(USER32, DestroyCursor, 1) { return 1; }
+ API(USER32, DrawIcon, 4) { return 1; }
+-API(USER32, SetCursor, 1) { return 0; }
++API(USER32, SetCursor, 1) { LOG(LOG_WIN, "SetCursor(%x)", ARG(0)); return 0; }
+ API(USER32, ShowCursor, 1)
+ {
+     cursor_count += ARG(0) ? 1 : -1;
++    LOG(LOG_WIN, "ShowCursor(%u) -> %d", ARG(0), cursor_count);
+     host_cursor_visible(cursor_count >= 0);
+     return (uint32_t)cursor_count;
+ }

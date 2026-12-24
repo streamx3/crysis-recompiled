@@ -1,0 +1,4 @@
+# I3: the second start with the game.cfg the first run wrote
+until_frames 400
+wait 3
+shot 90-restart-menu

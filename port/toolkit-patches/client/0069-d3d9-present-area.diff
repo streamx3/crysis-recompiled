@@ -1,0 +1,30 @@
+The bridge tells where the back buffer shows in the window (d3d9_present_area), so the pointer can be mapped to the game's pixels when the picture is scaled or letterboxed.
+--- a/runtime/d3d9/d3d9.c
++++ b/runtime/d3d9/d3d9.c
+@@ -975,6 +975,26 @@
+     return r;
+ }
+ 
++/* (port/client/input) Where the back buffer shows in the window: the rectangle in window pixels
++   (present_dest's, or the whole window when the picture fills it) and the back buffer's size. The
++   port maps the host pointer to the game's pixels with it (port_window_to_game) and its scripted
++   input the other way. 0 before a device has a back buffer or the window a size. */
++int d3d9_present_area(int *x, int *y, int *w, int *h, int *bw, int *bh)
++{
++    int ww, wh;
++    host_window_pixels(&ww, &wh);
++    uint32_t bx = bb_w, by = bb_h;
++    if (ww <= 0 || wh <= 0 || !bx || !by)
++        return 0;
++    RECT r;
++    const RECT *d = present_dest(&r);
++    if (d) { *x = d->left; *y = d->top; *w = d->right - d->left; *h = d->bottom - d->top; }
++    else { *x = 0; *y = 0; *w = ww; *h = wh; }
++    *bw = (int)bx;
++    *bh = (int)by;
++    return *w > 0 && *h > 0;
++}
++
+ HOSTFN(sp_IDirect3DDevice9_Present, 5)
+ {
+     void *self = d3d_host(ARG(0));

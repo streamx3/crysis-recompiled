@@ -1,0 +1,82 @@
+# g09: one long session. island from the command line, the intro skipped (Space, the game's skip_cutscene), free
+# fall, splash, swim to the beach, then rounds of walking, looking, firing, jumping, swimming, quick save and quick
+# load until the runner's time limit ends the run (about 30 min after control).
+until_log 900 island loading time
+wait 20
+loop 4
+key Space 150
+wait 5
+endloop
+shot g09-%n-control
+loop 5
+wait 10
+shot g09-%n-fall
+endloop
+press W
+loop 6
+wait 10
+shot g09-%n-swim
+endloop
+release W
+press Shift
+press W
+loop 4
+wait 8
+shot g09-%n-swim-sprint
+endloop
+release W
+release Shift
+wait 3
+shot g09-%n-beach
+key F5 150
+wait 3
+loop 8
+# --- swim out and back
+look 1200 0 12 15
+press Shift
+hold W 12000
+release Shift
+shot g09-%n-sea
+hold W 5000
+shot g09-%n-swimming
+look -1200 0 12 15
+press Shift
+hold W 15000
+release Shift
+shot g09-%n-back
+loop 6
+shot g09-%n-round
+look 600 0 10 15
+wait 1
+shot g09-%n-look90
+press Shift
+hold W 6000
+release Shift
+key Space 120
+hold W 2000
+look -1200 0 12 15
+down left
+wait 0.8
+up left
+wait 1
+shot g09-%n-fired
+key R 120
+press W
+wait 4
+release W
+shot g09-%n-walked
+look 300 -60 6 15
+hold A 1500
+look -300 60 6 15
+endloop
+key F5 150
+wait 3
+shot g09-%n-saved
+press Shift
+hold W 4000
+release Shift
+shot g09-%n-away
+key F9 150
+wait 6
+shot g09-%n-loaded
+endloop

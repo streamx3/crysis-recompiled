@@ -1,0 +1,53 @@
+runtime: GCC's RTL dead-store pass is switched off for the generated code (cpu.h, CPU_FAST_MEM): it deletes a store to a constant address when a load at another, overlapping constant address lies between it and the next store there; self-test case
+--- a/runtime/cpu/cpu.h
++++ b/runtime/cpu/cpu.h
+@@ -17,6 +17,16 @@
+ #endif
+ #include "sse_portable.h"
+ 
++/* GCC's RTL dead-store pass (-fdse) keeps one group of stores per CONSTANT address and never looks across
++   groups: a store to constant address A+k is deleted when a later store covers it, even if a load at constant
++   address A that overlaps it lies between (`mov [A+4], x; fild qword [A]; mov [A+4], y`, or four dwords and a
++   16-byte load). With CPU_FAST_MEM the program's absolute addresses are constant addresses, so the load then
++   sees old bytes (measured: gcc 13.3, -O1 and -O2; clang is not affected; self-test case_const_addr_overlap).
++   The pass is switched off for the generated code; a build may also pass -fno-dse. */
++#if defined(CPU_FAST_MEM) && defined(__GNUC__) && !defined(__clang__)
++#pragma GCC optimize ("no-dse")
++#endif
++
+ typedef long double f80;
+ 
+ typedef struct CPU {
+--- a/tests/selftest/cases.s
++++ b/tests/selftest/cases.s
+@@ -1387,3 +1387,30 @@
+         pop edi
+         pop ebp
+         ret
++# stores at constant addresses, a wider load at another constant address that overlaps them, then the same
++# stores again (four dwords and a 16-byte load; two dwords and fild qword): GCC's -fdse deleted the first stores
++# of the upper parts (cpu.h switches the pass off for the generated code). Old instructions only.
++case_const_addr_overlap:
++        mov dword ptr [S + 0x520], 0x3f800000
++        mov dword ptr [S + 0x524], 0x40000000
++        mov dword ptr [S + 0x528], 0x40400000
++        mov dword ptr [S + 0x52c], 0x40800000
++        movaps xmm0, [S + 0x520]
++        addps xmm0, xmm0
++        movups [R + 0], xmm0
++        mov dword ptr [S + 0x520], 0x40a00000
++        mov dword ptr [S + 0x524], 0x40c00000
++        mov dword ptr [S + 0x528], 0x40e00000
++        mov dword ptr [S + 0x52c], 0x41000000
++        movaps xmm1, [S + 0x520]
++        addps xmm1, xmm1
++        movups [R + 16], xmm1
++        mov dword ptr [S + 0x530], eax
++        mov dword ptr [S + 0x534], edx
++        fild qword ptr [S + 0x530]
++        fstp qword ptr [R + 32]
++        mov dword ptr [S + 0x530], ebx
++        mov dword ptr [S + 0x534], ecx
++        fild qword ptr [S + 0x530]
++        fstp qword ptr [R + 40]
++        ret

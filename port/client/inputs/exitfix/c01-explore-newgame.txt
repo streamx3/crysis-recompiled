@@ -1,0 +1,17 @@
+# combined run, exploration: SINGLE PLAYER from the main menu (1280x800 back-buffer pixels), what comes next
+until_frames 400
+wait 3
+shot c00-menu
+move 230 290
+wait 1
+click
+wait 3
+shot c01-after-single-player
+wait 2
+move 350 382
+wait 1
+click
+wait 3
+shot c03-after-new-game
+wait 3
+shot c04-after-new-game-6s

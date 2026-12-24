@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sbx.sh [--rw <dir>] -- <command...>
+# sbx.sh [--rw <dir>] [--gpu] -- <command...>
 # Runs a command in a bubblewrap sandbox, as used for the runtime bake-off
 # (docs/experiments/2026-12-runtime-bakeoff.md):
 #   - no network (own network namespace: loopback only, isolated from the host)
@@ -10,6 +10,9 @@
 #     (default: the bake-off folder, $CRYSIS_BAKE or $CRYSIS_WORK/bakeoff)
 #   - a private /tmp, a cleared environment, HOME=/tmp, USER=player
 # The rw dir must be inside the bake-off folder.
+# --gpu: also expose the graphics card's device nodes (/dev/dri), so Vulkan and OpenGL can render (the native
+#   client's runs). Still no network, no access to the desktop session (no X11 or Wayland socket: /run and /tmp
+#   are private), read-only files.
 #
 # Environment:
 #   CRYSIS_WORK     required: the work folder (see scripts/env.example.sh)
@@ -28,9 +31,16 @@ PYP=${SBX_PYTHONPATH:-$WORK/pylib}
 command -v bwrap >/dev/null || { echo "sbx: bwrap (bubblewrap) is not installed" >&2; exit 2; }
 case "$BAKE/" in "$WORK"/*) ;; *) echo "sbx: CRYSIS_BAKE must be inside CRYSIS_WORK" >&2; exit 2;; esac
 RW=$BAKE
-if [ "${1:-}" = "--rw" ]; then RW=$(realpath "$2"); shift 2; fi
-[ "${1:-}" = "--" ] && shift
-[ $# -ge 1 ] || { echo "usage: sbx.sh [--rw <dir>] -- <command...>" >&2; exit 2; }
+GPU=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --rw) RW=$(realpath "$2"); shift 2 ;;
+    --gpu) GPU=(--dev-bind /dev/dri /dev/dri); shift ;;
+    --) shift; break ;;
+    *) break ;;
+  esac
+done
+[ $# -ge 1 ] || { echo "usage: sbx.sh [--rw <dir>] [--gpu] -- <command...>" >&2; exit 2; }
 case "$RW/" in "$BAKE"/*) ;; *) echo "sbx: rw dir must be inside $BAKE" >&2; exit 2;; esac
 [ -d "$RW" ] || { echo "sbx: $RW is not a directory" >&2; exit 2; }
 CWD=$PWD
@@ -41,7 +51,7 @@ for v in ANTISTATIC PCRECOMP; do
 done
 exec bwrap \
   --unshare-net --unshare-pid --unshare-ipc --unshare-uts --die-with-parent --new-session \
-  --ro-bind / / --dev /dev --proc /proc \
+  --ro-bind / / --dev /dev ${GPU[@]+"${GPU[@]}"} --proc /proc \
   --tmpfs /tmp --tmpfs /home --tmpfs /media --tmpfs /mnt --tmpfs /root --tmpfs /run --tmpfs /var/tmp \
   --ro-bind "$WORK" "$WORK" \
   --bind "$RW" "$RW" \

@@ -1,0 +1,58 @@
+runtime: option sleep0 (PORT_SLEEP0): yield = Sleep(0) gives the processor away and returns, as on Windows; nap = the toolkit's 1 ms sleep from the fourth call in a row (still its default); the environment variable <PORT_ENV>_SLEEP0 still overrides
+diff -ruN '--exclude=__pycache__' '--exclude=build' 05/toolkit/runtime/win32/sync.c 06/toolkit/runtime/win32/sync.c
+--- a/runtime/win32/sync.c
++++ b/runtime/win32/sync.c
+@@ -933,6 +933,9 @@
+     return p;
+ }
+ 
++#ifndef PORT_SLEEP0
++#define PORT_SLEEP0 "nap"
++#endif
+ API(KERNEL32, Sleep, 1)
+ {
+     uint32_t ms = ARG(0);
+@@ -952,23 +955,37 @@
+         return 0;
+     }
+     if (ms == 0) {
+-        /* a thread that does nothing but poll with Sleep(0) ran flat out, as it did on Windows
+-           (which gave it every idle cycle): from the fourth Sleep(0) in a row, each under 2 ms
+-           after the last, it sleeps a millisecond instead (pcrecomp, Theme Park World's pointer
+-           thread). <PORT_ENV>_SLEEP0=yield keeps every Sleep(0) a yield. */
++        /* Sleep(0). On Windows the rest of the thread's time slice goes to another thread that is ready
++           to run, and the call returns at once when there is none: sched_yield here. Option sleep0
++           (PORT_SLEEP0; <PORT_ENV>_SLEEP0 overrides both):
++             yield  that, always.
++             nap    the toolkit's rule for old games whose only thread polls with Sleep(0) and would
++                    run flat out, as it did on Windows (which gave it every idle cycle): four calls in
++                    a row yield, and from the fifth on, each under 2 ms after the last, the call sleeps
++                    a millisecond instead (pcrecomp, Theme Park World's pointer thread). Not Windows'
++                    behaviour: a thread that waits for another one in a Sleep(0) loop loses up to a
++                    millisecond a wait.
++           The toolkit's default stays nap (its ports were made with it); a port whose threads hand
++           work to each other through Sleep(0) loops sets PORT_SLEEP0 "yield". */
+         static int yield_only = -1;
+         static __thread uint64_t last_us;
+         static __thread unsigned run;
+         if (yield_only < 0) {
+             const char *e = port_getenv("SLEEP0");
+-            yield_only = e && !strcmp(e, "yield");
++            if (!e)
++                e = option_str("sleep0", PORT_SLEEP0);
++            yield_only = !strcasecmp(e, "yield");
++        }
++        if (yield_only) {
++            sched_yield();
++            return 0;
+         }
+         struct timespec now;
+         clock_gettime(CLOCK_MONOTONIC, &now);
+         uint64_t us = (uint64_t)now.tv_sec * 1000000u + (uint64_t)now.tv_nsec / 1000u;
+         run = us - last_us < 2000 ? run + 1 : 0;
+         last_us = us;
+-        if (run < 4 || yield_only) {
++        if (run < 4) {
+             sched_yield();
+             return 0;
+         }

@@ -1,0 +1,18 @@
+# textpad v02: a virtual Xbox 360 pad plugged in before the level loads and kept; at the first playable moment the
+# left stick and the A button are used a little (the game's state and its rumble calls are logged)
+wait 5
+attach
+wait 225
+axis LY -20000
+wait 2
+axis LY 0
+press A 200
+wait 3
+press A 200
+wait 3
+axis RT 32767
+wait 1
+axis RT 0
+wait 3
+press X 200
+wait 30

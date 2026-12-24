@@ -1,0 +1,56 @@
+# sound2 V2 (pictures by weston): as v2-start-game.txt, but no back-buffer pictures during the intro video (a
+# back-buffer picture holds the game's thread 0.5-0.75 s, and runs 1 and 2 each had a 0.5 s repeat of the video's sound
+# right after one); the runner's weston screenshots (SHOT_EVERY) show the video instead.
+until_frames 400
+wait 3
+move 230 290
+frames 3
+click
+wait 3
+move 350 382
+frames 3
+click
+wait 4
+frames 3
+shot v2-difficulty
+move 560 578
+wait 1
+frames 3
+click
+wait 125
+shot v2-after-125
+wait 5
+shot v2-after-130
+wait 5
+shot v2-after-135
+wait 5
+shot v2-after-140
+wait 5
+shot v2-after-145
+wait 5
+shot v2-after-150
+key Return
+wait 5
+shot v2-after-155
+wait 5
+shot v2-after-160
+wait 5
+shot v2-after-165
+key Return
+wait 5
+shot v2-after-170
+wait 5
+shot v2-after-175
+wait 5
+shot v2-after-180
+key Return
+wait 10
+shot v2-level-190
+wait 10
+shot v2-level-200
+wait 10
+shot v2-level-210
+wait 10
+shot v2-level-220
+wait 10
+shot v2-level-230

@@ -1,0 +1,111 @@
+Translator: a switch whose bound compare is against a register (push k; sub idx, first; pop reg; cmp idx, reg; ja) is read with that bound instead of an earlier compare of the same index (d3dx9_34.dll 0x519095: 42 entries read from 80 bytes before the table); self-test case_switch_bound_reg.
+diff -ruN '--exclude=__pycache__' translator/discover.py ../toolkit/translator/discover.py
+--- a/translator/discover.py
++++ b/translator/discover.py
+@@ -347,12 +347,25 @@
+             if m == 'neg' and p.ops[0][0] == 'r' and _same_reg(p.ops[0][1], want):
+                 negated = not negated
+                 continue
++            bound = None
+             if m == 'cmp' and p.ops[1][0] == 'i' and (
+                     (p.ops[0][0] == 'r' and _same_reg(p.ops[0][1], want)) or
+                     (p.ops[0][0] == 'm' and _mem_key(p.ops[0]) == want)):
++                bound = p.ops[1][1]
++            elif m == 'cmp' and p.ops[0][0] == 'r' and _same_reg(p.ops[0][1], want) and p.ops[1][0] == 'r':
++                # the bound is in a register: MSVC's size-optimised `push k; sub idx, first; pop reg;
++                # cmp idx, reg; ja default` (Microsoft's d3dx9_34.dll, 0x519087), or `mov reg, k`. This
++                # is the switch's own bound compare, so a bound that can't be read ends the search
++                # here: walking on past it took an earlier `cmp idx, 0x29` of the same register for
++                # the bound and the `sub idx, 0x14` between them for a moved index (42 entries from
++                # 80 bytes before the table)
++                bound = self._reg_const(body_ends, p.addr, p.ops[1][1])
++                if bound is None:
++                    break
++            if bound is not None:
+                 # reached through `jb`/`jl` (below the value: one fewer case) or the usual `ja` to
+                 # the default (up to and including it)
+-                n = p.ops[1][1] + (0 if via in ('jb', 'jl') else 1)
++                n = bound + (0 if via in ('jb', 'jl') else 1)
+                 if delta and not negated and byte_tab is None:
+                     start = table + 4 * delta
+                     self.table_ends.add(start + 4 * n)
+@@ -415,6 +428,40 @@
+     def _read_table(self, table, n):
+         return [self.pe.u32(table + 4 * k) for k in range(n)]
+ 
++    def _reg_const(self, body_ends, a, reg):
++        """The constant register reg holds at instruction a, when straight-line code just before a
++        sets it: `mov reg, imm`, or `pop reg` whose value is the nearest `push imm` before it with
++        nothing else moving the stack in between (`push 0xf; sub eax, 0x14; pop ecx`). None if not
++        read (a branch, a call or another write of reg or of the stack comes first)."""
++        popped = False
++        for _ in range(8):
++            p = self._prev(body_ends, a)
++            if p is None or p.mn in ('jmp', 'ret', 'int3', 'call') or p.mn in COND_JUMPS:
++                return None
++            if p.mn.split()[0] in ('rep', 'repe', 'repne', 'loop', 'loope', 'loopne', 'mul', 'imul', 'div',
++                                   'idiv', 'cdq', 'cwd', 'cpuid', 'rdtsc', 'xchg', 'cmpxchg', 'xadd', 'popal',
++                                   'lodsb', 'lodsd', 'stosb', 'stosd', 'movsb', 'movsd', 'scasb', 'cmpsb'):
++                return None                 # (may write a register it doesn't name first)
++            a = p.addr
++            if popped:
++                if p.mn == 'push':
++                    return p.ops[0][1] if p.ops[0][0] == 'i' and p.ops[0][1] < 0x10000 else None
++                if p.mn.startswith(('pop', 'push', 'enter', 'leave')) or \
++                        any(o[0] == 'r' and o[1] in ('esp', 'sp') for o in p.ops[:1]):
++                    return None
++                continue
++            if p.ops and p.ops[0][0] == 'r' and _same_reg(p.ops[0][1], reg) and p.mn not in ('cmp', 'test', 'push'):
++                if p.mn == 'mov' and p.ops[0][2] == 4 and p.ops[1][0] == 'i' and p.ops[1][1] < 0x10000:
++                    return p.ops[1][1]
++                if p.mn == 'pop' and p.ops[0][2] == 4:
++                    popped = True
++                    continue
++                return None
++            if p.mn.startswith(('pop', 'push')) and not popped:
++                # another push/pop between the register's load and the compare doesn't change it
++                continue
++        return None
++
+     # ------------------------------------------------------------------ one function
+     def traverse(self, entry, known, first_error=False):
+         """The function at entry, given the known entries. A body depends only on which addresses
+diff -ruN '--exclude=__pycache__' tests/selftest/cases.s ../toolkit/tests/selftest/cases.s
+--- a/tests/selftest/cases.s
++++ b/tests/selftest/cases.s
+@@ -425,6 +425,35 @@
+ switch_table_reg:
+         .long 2b, 3b, 4b, 4b, 3b, 2b
+         .p2align 4
++# a switch whose bound is in a register: MSVC's size-optimised `push k; sub idx, first; pop reg;
++# cmp idx, reg; ja default`, after an earlier compare of the same index (Microsoft's d3dx9_34.dll,
++# 0x519078..0x519095): discovery walked past the register compare, took the earlier `cmp idx, 41` for
++# the bound and the `sub` for a moved index, and read 42 entries from 80 bytes before the table
++case_switch_bound_reg:
++        and eax, 63
++        cmp eax, 41
++        jg 6f
++        je 5f
++        push 3
++        sub eax, 20
++        pop ecx
++        cmp eax, ecx
++        ja 6f
++        jmp [switch_table_bound_reg + eax * 4]
++2:      mov ecx, 40
++        ret
++3:      mov ecx, 41
++        ret
++4:      mov ecx, 42
++        ret
++5:      mov ecx, 43
++        ret
++6:      mov ecx, 44
++        ret
++        .p2align 2
++switch_table_bound_reg:
++        .long 2b, 3b, 4b, 3b
++        .p2align 4
+ case_jump_ladder:
+         and eax, 3
+         lea edx, [ladder + eax * 8]

@@ -1,0 +1,257 @@
+runtime: the usage counter (option usage, <PORT_ENV>_USAGE): program memory per range, heap segments, critical-section slots, threads and handles, logged once a minute and at the end
+diff -ruN '--exclude=__pycache__' '--exclude=build' 09/toolkit/runtime/win32/main.c 10/toolkit/runtime/win32/main.c
+--- a/runtime/win32/main.c
++++ b/runtime/win32/main.c
+@@ -1150,6 +1150,7 @@
+     dinput_init();
+     extern void eh_init(void);
+     eh_init();                          /* exceptions: eh.c */
++    usage_init();                       /* the usage counter, if asked for (usage.c) */
+     extern void game_init(void);
+     game_init();
+     /* the hand-written C (runtime/rewrite/, for ports with rewrites): option decomp = off or
+diff -ruN '--exclude=__pycache__' '--exclude=build' 09/toolkit/runtime/win32/mem.c 10/toolkit/runtime/win32/mem.c
+--- a/runtime/win32/mem.c
++++ b/runtime/win32/mem.c
+@@ -214,6 +214,22 @@
+     return n;
+ }
+ 
++/* the largest hole in [lo, hi): what one request there can still get (mem_lock held) */
++static uint64_t largest_hole(uint32_t lo, uint32_t hi)
++{
++    uint64_t cand = lo, best = 0;
++    for (int i = 0; i < nregions && regions[i].base < hi; i++) {
++        if (regions[i].base < lo)
++            continue;
++        if (regions[i].base > cand && regions[i].base - cand > best)
++            best = regions[i].base - cand;
++        uint64_t end = ((uint64_t)regions[i].base + regions[i].size + GRAN - 1) & ~(uint64_t)(GRAN - 1);
++        if (end > cand)
++            cand = end;
++    }
++    return hi > cand && hi - cand > best ? hi - cand : best;
++}
++
+ /* A moved table (TABLES in the build config) ends right before a page the program cannot
+    touch: one entry too many stops the game with a memory fault instead of overwriting whatever
+    follows. The page lies in the gap regions leave before the next 64 KB boundary, so no region
+@@ -639,6 +655,42 @@
+     return q;
+ }
+ 
++/* the usage counter's numbers (usage.c) */
++void mem_usage(MemUsage *u)
++{
++    memset(u, 0, sizeof *u);
++    pthread_mutex_lock(&mem_lock);
++    u->nranges = 1 + high_on;
++    for (int r = 0; r < u->nranges; r++) {
++        uint32_t lo = r ? ARENA_HIGH_START : ARENA_START, hi = r ? ARENA_HIGH_END : ARENA_END;
++        u->range[r].start = lo;
++        u->range[r].end = hi;
++        u->range[r].regions = mapped_n[r];
++        u->range[r].used = mapped[r];
++        u->range[r].free = hi - lo - mapped[r];
++        u->range[r].hole = largest_hole(lo, hi);
++    }
++    for (int i = 0; i < MAXHEAPS; i++) {
++        Heap *h = &heaps[i];
++        if (!h->used)
++            continue;
++        u->heaps++;
++        u->heap_segs += h->nsegs;
++        u->heap_bytes += h->bytes;
++        for (int k = 0; k < USAGE_HEAPS; k++)
++            if (!u->top[k].handle || h->bytes > u->top[k].bytes) {
++                memmove(&u->top[k + 1], &u->top[k], (size_t)(USAGE_HEAPS - 1 - k) * sizeof u->top[0]);
++                u->top[k].handle = 0x7e000000u + (uint32_t)i;
++                u->top[k].segs = h->nsegs;
++                u->top[k].bytes = h->bytes;
++                u->top[k].grown = h->grown;
++                u->top[k].released = h->released;
++                break;
++            }
++    }
++    pthread_mutex_unlock(&mem_lock);
++}
++
+ /* ------------------------------------------------------------------ runtime-owned blocks */
+ static uint32_t rt_heap;
+ 
+diff -ruN '--exclude=__pycache__' '--exclude=build' 09/toolkit/runtime/win32/runtime.h 10/toolkit/runtime/win32/runtime.h
+--- a/runtime/win32/runtime.h
++++ b/runtime/win32/runtime.h
+@@ -182,6 +182,22 @@
+ uint32_t vm_alloc_low(uint32_t size);   /* as vm_alloc(0, size, 0), below 2 GB always (thread stacks) */
+ uint64_t mem_mapped(void);          /* bytes of program memory handed out (every region) */
+ uint64_t mem_room(void);            /* bytes the range(s) still have free */
++/* the usage counter (usage.c): what mem.c and sync.c count */
++#define USAGE_HEAPS 16
++typedef struct {
++    int nranges;
++    struct { uint32_t start, end; int regions; uint64_t used, free, hole; } range[2];
++    int heaps, heap_segs;
++    uint64_t heap_bytes;
++    struct { uint32_t handle; int segs; uint64_t bytes; unsigned long grown, released; } top[USAGE_HEAPS];   /* every heap, largest first (as many as fit) */
++} MemUsage;
++typedef struct {
++    unsigned long cs_live, cs_peak, cs_dead, cs_inits, cs_deletes, sleep0_calls, sleep0_naps;
++    int cs_made, threads_alive, threads_made, handles, handles_max;
++} SyncUsage;
++void mem_usage(MemUsage *u);
++void sync_usage(SyncUsage *u);
++void usage_init(void);
+ #define THUNK_BASE  0x7f000000u
+ #define THUNK_MAX   0x10000u
+ void mem_init(void);
+diff -ruN '--exclude=__pycache__' '--exclude=build' 09/toolkit/runtime/win32/sync.c 10/toolkit/runtime/win32/sync.c
+--- a/runtime/win32/sync.c
++++ b/runtime/win32/sync.c
+@@ -988,6 +988,7 @@
+ #ifndef PORT_SLEEP0
+ #define PORT_SLEEP0 "nap"
+ #endif
++static unsigned long sleep0_calls, sleep0_naps;    /* Sleep(0) calls, and how many of them slept 1 ms (usage.c) */
+ API(KERNEL32, Sleep, 1)
+ {
+     uint32_t ms = ARG(0);
+@@ -1028,6 +1029,7 @@
+                 e = option_str("sleep0", PORT_SLEEP0);
+             yield_only = !strcasecmp(e, "yield");
+         }
++        __atomic_fetch_add(&sleep0_calls, 1, __ATOMIC_RELAXED);   /* (for the usage counter) */
+         if (yield_only) {
+             sched_yield();
+             return 0;
+@@ -1041,6 +1043,7 @@
+             sched_yield();
+             return 0;
+         }
++        __atomic_fetch_add(&sleep0_naps, 1, __ATOMIC_RELAXED);
+         ms = 1;
+     }
+     struct timespec ts = {ms / 1000, (long)(ms % 1000) * 1000000L};
+@@ -1392,6 +1395,31 @@
+     return n;
+ }
+ 
++/* the usage counter's numbers (usage.c) */
++void sync_usage(SyncUsage *u)
++{
++    memset(u, 0, sizeof *u);
++    pthread_mutex_lock(&cs_lock);
++    u->cs_live = cs_live;
++    u->cs_peak = cs_peak;
++    u->cs_dead = cs_dead;
++    u->cs_inits = cs_inits;
++    u->cs_deletes = cs_deletes;
++    u->cs_made = cs_made;
++    pthread_mutex_unlock(&cs_lock);
++    pthread_mutex_lock(&klock);
++    for (Thread *t = all_threads; t; t = t->all_next) {
++        u->threads_made++;
++        u->threads_alive += !t->finished;
++    }
++    for (int i = 1; i < MAXH; i++)
++        u->handles += htab[i].type != H_FREE;
++    u->handles_max = MAXH - 1;
++    pthread_mutex_unlock(&klock);
++    u->sleep0_calls = __atomic_load_n(&sleep0_calls, __ATOMIC_RELAXED);
++    u->sleep0_naps = __atomic_load_n(&sleep0_naps, __ATOMIC_RELAXED);
++}
++
+ void sync_init(void)
+ {
+     /* the main thread: a thread of the program like the others (its record has no CPU until its
+diff -ruN '--exclude=__pycache__' '--exclude=build' 09/toolkit/runtime/win32/usage.c 10/toolkit/runtime/win32/usage.c
+--- a/runtime/win32/usage.c
++++ b/runtime/win32/usage.c
+@@ -0,0 +1,87 @@
++/* THE USAGE COUNTER: how much the program holds of what the runtime can run out of, as log lines
++   once a minute and at the process's end.
++
++     option usage = off | on | <seconds>      (<PORT_ENV>_USAGE=on or =<seconds> does the same)
++
++   "on" is once a minute; a number is the period in seconds (tests).
++
++   - program memory, each range: regions in use and their bytes, free bytes and the largest free hole
++     (the largest single VirtualAlloc that can still succeed there);
++   - heaps: how many, their segments and bytes, and each heap (up to 16, largest first) by handle with
++     its segments and bytes and the segments it took from and gave back to the arena;
++   - critical sections: in use now, the most at once, slots made, sections deleted while held (their
++     slots are never reused), InitializeCriticalSection and DeleteCriticalSection calls so far;
++   - threads of the program alive and made so far, kernel handles in use (of 4,095), and how often
++     Sleep(0) was called and how many of those calls slept a millisecond (option sleep0 = nap).
++
++   Cheap enough to leave on: the numbers are counters the operations keep anyway under the locks
++   they take anyway (mem.c mem_usage, sync.c sync_usage); a host thread of the runtime's own wakes
++   once a period, reads them (one pass over the region table for the holes) and writes three lines. */
++#define _GNU_SOURCE
++#include <errno.h>
++#include <pthread.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++#include "runtime.h"
++#include "options.h"
++
++static void usage_print(void)
++{
++    MemUsage m;
++    SyncUsage s;
++    mem_usage(&m);
++    sync_usage(&s);
++    char mem[400], heaps[1600];
++    int n = 0;
++    for (int r = 0; r < m.nranges; r++)
++        n += snprintf(mem + n, sizeof mem - (size_t)n, "%s%08x-%08x: %d region(s), %u MB used, %u MB free, largest hole %u MB",
++                      r ? "; " : "", m.range[r].start, m.range[r].end, m.range[r].regions, (unsigned)(m.range[r].used >> 20),
++                      (unsigned)(m.range[r].free >> 20), (unsigned)(m.range[r].hole >> 20));
++    LOG(LOG_ALWAYS, "usage: memory %s", mem);
++    n = 0;
++    heaps[0] = 0;
++    int k = 0;
++    for (; k < USAGE_HEAPS && m.top[k].handle && n < (int)sizeof heaps - 100; k++)
++        n += snprintf(heaps + n, sizeof heaps - (size_t)n, "%s%x %d segment(s) %u MB (%lu taken, %lu given back)", k ? ", " : "; by size: ",
++                      m.top[k].handle, m.top[k].segs, (unsigned)(m.top[k].bytes >> 20), m.top[k].grown, m.top[k].released);
++    if (k < m.heaps)
++        snprintf(heaps + n, sizeof heaps - (size_t)n, ", %d smaller heap(s) not listed", m.heaps - k);
++    LOG(LOG_ALWAYS, "usage: heaps %d: %d segment(s), %u MB%s", m.heaps, m.heap_segs, (unsigned)(m.heap_bytes >> 20), heaps);
++    LOG(LOG_ALWAYS, "usage: critical sections %lu in use (most at once %lu, slots made %d, deleted while held %lu; %lu initialised, "
++        "%lu deleted); threads %d alive, %d made; handles %d of %d; Sleep(0) %lu call(s), %lu slept 1 ms", s.cs_live, s.cs_peak,
++        s.cs_made, s.cs_dead, s.cs_inits, s.cs_deletes, s.threads_alive, s.threads_made, s.handles, s.handles_max, s.sleep0_calls,
++        s.sleep0_naps);
++}
++
++static unsigned period;
++static void *usage_thread(void *arg)
++{
++    (void)arg;
++    for (;;) {
++        struct timespec ts = {period, 0};
++        while (nanosleep(&ts, &ts) && errno == EINTR) {}
++        usage_print();
++    }
++    return NULL;
++}
++
++/* once, from runtime_setup */
++void usage_init(void)
++{
++    const char *v = port_getenv("USAGE");
++    if (!v)
++        v = option_str("usage", "off");
++    int secs = !strcmp(v, "on") ? 60 : atoi(v);
++    if (secs <= 0)
++        return;
++    period = (unsigned)secs;
++    runtime_at_exit(usage_print);
++    pthread_t t;
++    pthread_attr_t at;
++    pthread_attr_init(&at);
++    pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
++    pthread_create(&t, &at, usage_thread, NULL);
++    pthread_attr_destroy(&at);
++    LOG(LOG_ALWAYS, "usage: counters are logged every %u s and at the end", period);
++}

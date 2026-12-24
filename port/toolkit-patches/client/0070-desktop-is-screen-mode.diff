@@ -1,0 +1,23 @@
+The desktop size is the screen's own mode in pixels, not the maximized window (a panel made it 2560x1408 on a 2560x1440 screen).
+--- a/runtime/win32/win.c
++++ b/runtime/win32/win.c
+@@ -479,6 +479,19 @@
+     }
+     LOG(LOG_WIN, "screen: %dx%d pixels (%s, density %.2f)", desk_w, desk_h,
+         fullscreen ? "full screen" : "maximized", SDL_GetWindowPixelDensity(window));
++    /* (port/client/input) the desktop is the screen's own mode in pixels, not the maximized window:
++       a desktop's panel takes rows off that (2560x1408 measured on a 2560x1440 weston), and the
++       program's desktop mode (EnumDisplaySettings, GetSystemMetrics, the Direct3D adapter mode)
++       must be a mode the screen has */
++    if (!fullscreen) {
++        int sw = 0, sh = 0;
++        if (screen_of_window(&sw, &sh) && sw >= 320 && sh >= 240 && (sw != desk_w || sh != desk_h)) {
++            LOG(LOG_ALWAYS, "screen: the maximized window is %dx%d, its screen's desktop mode %dx%d: the desktop mode's taken",
++                desk_w, desk_h, sw, sh);
++            desk_w = sw;
++            desk_h = sh;
++        }
++    }
+ fallback:
+     if (desk_w < 320 || desk_h < 240) {             /* no answer: option screen's, else the first SDL lists */
+         SDL_DisplayID sid = screen_pick();

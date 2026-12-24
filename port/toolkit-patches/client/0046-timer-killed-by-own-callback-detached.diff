@@ -1,0 +1,15 @@
+Reason: a timer killed by its own callback (timeKillEvent on the timer's thread) was neither joined nor detached, so every such thread's host stack stayed mapped (VmSize +0.5 GB/s in Crysis' menu).
+--- a/runtime/win32/winmm.c
++++ b/runtime/win32/winmm.c
+@@ -128,6 +128,11 @@
+     t->stop = 1;
+     if (!deterministic && !pthread_equal(t->pt, pthread_self()))
+         pthread_join(t->pt, NULL);
++    else if (!deterministic)
++        /* the timer's own callback killed it: nobody will join this thread, so it must not stay joinable, or
++           its host stack (8 MB of address space, its touched pages resident) outlives it (port/client/gfx r05:
++           Crysis' CRI code does this ~60 times a second; VmSize grew 0.5 GB/s, VmRSS 0.55 MB/s) */
++        pthread_detach(t->pt);
+     LOG(LOG_THREAD, "timeKillEvent(%u)", id);
+     return 0;
+ }

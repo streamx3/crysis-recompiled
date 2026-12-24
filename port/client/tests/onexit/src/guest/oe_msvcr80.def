@@ -1,0 +1,13 @@
+LIBRARY msvcr80.dll
+EXPORTS
+__dllonexit
+_malloc_crt
+free
+_msize
+_encode_pointer
+_decode_pointer
+_encoded_null
+_lock
+_unlock
+_set_sbh_threshold
+_get_heap_handle

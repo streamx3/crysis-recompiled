@@ -1,0 +1,32 @@
+# I1 console (synchronized Shift) and I5 focus: what the game receives when the window loses and gains the focus
+wait 12
+move 230 290
+wait 1
+shot 20-hover-before-focus-loss
+focus lost
+wait 2
+shot 21-focus-lost
+move 230 540
+wait 1
+shot 22-moved-while-unfocused
+focus gained
+wait 2
+shot 23-focus-gained
+move 230 602
+wait 1
+shot 24-hover-after-focus-back
+key Grave
+wait 1.5
+type cl_fov
+key Return
+wait 0.5
+type r_Width
+key Return
+wait 0.5
+type sys_spec_full
+key Return
+wait 1
+shot 25-console-typed
+key Grave
+wait 1.5
+shot 26-console-closed

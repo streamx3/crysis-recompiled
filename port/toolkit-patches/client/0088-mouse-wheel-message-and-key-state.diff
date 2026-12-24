@@ -1,0 +1,72 @@
+The wheel also posts WM_MOUSEWHEEL (delta, MK_ state, screen position) as Windows does; mouse messages carry the MK_ key state in wParam; X buttons post WM_XBUTTONDOWN/UP.
+--- a/runtime/win32/win.c
++++ b/runtime/win32/win.c
+@@ -821,6 +821,15 @@
+    or a fractional HiDPI scale), the last point maps a pixel or two short of the right and bottom
+    edges, and a game that scrolls at its screen's last pixel never scrolls right or down. Where the
+    picture has bars on that side the last point is in a bar, already the last pixel. */
++/* (port/client/textpad) the MK_ key state Windows puts in a mouse message's wParam: the mouse buttons held
++   (as of this message: a button-down includes its button, a button-up no longer does) and Shift / Ctrl */
++static uint32_t mk_buttons;
++static uint32_t mk_state(void)
++{
++    return mk_buttons | (vk_state[0x10] || vk_state[0xa0] || vk_state[0xa1] ? 0x04u : 0) |
++           (vk_state[0x11] || vk_state[0xa2] || vk_state[0xa3] ? 0x08u : 0);
++}
++
+ static uint32_t mouse_lparam(float x, float y)
+ {
+     float d = window_density(), gx = x * d, gy = y * d;
+@@ -939,7 +948,7 @@
+                 extern void host_mouse_client(int x, int y);
+                 if (!input_mouse_captured())        /* (an exclusive DirectInput mouse holds the cursor still) */
+                     host_mouse_client((int)(lp & 0xffff), (int)(lp >> 16));
+-                post_message(0x0200, 0, lp);
++                post_message(0x0200, mk_state(), lp);
+             }
+             break;
+         case SDL_EVENT_MOUSE_BUTTON_DOWN:
+@@ -951,17 +960,36 @@
+             extern void raw_mouse(int dx, int dy, int button, int down, int wheel);
+             raw_mouse(0, 0, b, down, 0);
+             static const uint32_t msgs[3][2] = {{0x0202, 0x0201}, {0x0205, 0x0204}, {0x0208, 0x0207}};
++            static const uint32_t mk_bit[5] = {0x01, 0x02, 0x10, 0x20, 0x40};   /* MK_LBUTTON RBUTTON MBUTTON XBUTTON1 2 */
++            if (down) mk_buttons |= mk_bit[b]; else mk_buttons &= ~mk_bit[b];
+             if (b < 3)
+-                post_message(msgs[b][down], 0, mouse_lparam(e.button.x, e.button.y));
++                post_message(msgs[b][down], mk_state(), mouse_lparam(e.button.x, e.button.y));
++            else                                            /* WM_XBUTTONDOWN / UP: HIWORD XBUTTON1 1 or 2 */
++                post_message(down ? 0x020b : 0x020c, ((uint32_t)(b - 2) << 16) | mk_state(), mouse_lparam(e.button.x, e.button.y));
+             break;
+         }
+-        case SDL_EVENT_MOUSE_WHEEL:
+-            input_mouse_wheel((int)(e.wheel.y * 120));
+-            {
+-                extern void raw_mouse(int dx, int dy, int button, int down, int wheel);
+-                raw_mouse(0, 0, -1, 0, (int)(e.wheel.y * 120));
+-            }
++        case SDL_EVENT_MOUSE_WHEEL: {
++            /* (port/client/textpad) Windows turns a wheel turn into DirectInput's Z axis, raw input AND a
++               WM_MOUSEWHEEL to the focus window: wParam HIWORD the signed delta (120 a notch, + away from the
++               user), LOWORD the MK_ key state; lParam the pointer in SCREEN coordinates. Fractions of a notch
++               (smooth wheels) are added up until they make a whole Windows unit. */
++            static float wheel_rest;
++            float units = (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y) * 120.0f + wheel_rest;
++            int delta = (int)units;
++            wheel_rest = units - (float)delta;
++            if (!delta) break;
++            input_mouse_wheel(delta);
++            extern void raw_mouse(int dx, int dy, int button, int down, int wheel);
++            raw_mouse(0, 0, -1, 0, delta);
++            uint32_t lp = mouse_lparam(e.wheel.mouse_x, e.wheel.mouse_y);
++            extern void host_client_origin(int *x, int *y);
++            int ox = 0, oy = 0;
++            host_client_origin(&ox, &oy);
++            int sx = (int)(lp & 0xffff) + ox, sy = (int)(lp >> 16) + oy;
++            post_message(0x020a, ((uint32_t)(uint16_t)(int16_t)delta << 16) | mk_state(),
++                         ((uint32_t)(uint16_t)sy << 16) | (uint16_t)sx);
+             break;
++        }
+         case SDL_EVENT_WINDOW_FOCUS_GAINED: {
+             extern void host_activate(int active);
+             input_focus(1);

@@ -1,0 +1,115 @@
+# Toolkit diffs of the native client, in application order, on top of AntiStatic-Recomp-Toolkit commit
+# d25ba47b3aed5440857643c29218168aae4fb567 (https://github.com/AntAir267/AntiStatic-Recomp-Toolkit).
+# The client's toolkit is the server's (the 33 lines of 'series', unchanged and in the same order) plus the 67 diffs
+# under client/ (0026 to 0092). Apply with: apply_series.sh --series series-client --export CHECKOUT DIR
+# Numbering: the four-digit numbers are one line across winapi/, server/ and client/ (winapi 0003-0004, server
+# 0005-0025, client 0026-0092); the translator/ diffs 01-10 keep their own two-digit numbers. A new diff takes the
+# next free number, whichever folder it goes to (the next one is 0093).
+# One line per diff: path (relative to this folder), then a short description. Applied with patch -p1.
+# Tags: [test aid] (an aid for scripted tests, inert unless its option or variable is set), [measurement] (counters,
+# logs or files for measuring; defaults leave behaviour unchanged), [diagnostic] (off by default, or output files
+# only), [log text] (changes a log line only), [test] (the toolkit's self-test), [doc] (documentation only).
+# They stay in the series: the client build is defined by all of them. Untagged lines change behaviour.
+# Where each client diff came from: client/origins.tsv. Lines starting with '#' and empty lines are ignored.
+# ---- the server series (identical to the lines of series)
+translator/01-pause.diff                     translator: pause as a spin-wait hint instead of a stop
+translator/02-lock-rmw.diff                  translator: lock-prefixed read-modify-write on memory as host atomics
+translator/03-sse3-fisttp-movddup.diff       translator: SSE3 fisttp and movddup
+translator/04-sreg-stores.diff               translator: segment-register stores with the WoW64 selector values
+translator/05-flags-smsw.diff                translator: ring-3 EFLAGS for pushf/popf, smsw, so CPU detection reaches cpuid
+translator/06-regjump-switches.diff          translator: switches through register jumps, JUMP_TABLES, warnings for unresolved jumps
+translator/07-gcc-cs-padding.diff            translator: GCC's cs:-prefixed lea padding
+translator/08-wine-frame-switch-jumps.diff   translator: non-local jumps of Wine's msvcr80
+translator/09-eh-resume-places.diff          translator: catch/__except continuations walked as code of their function
+translator/10-tls-loadlibrary.diff           runtime: static TLS for DLLs loaded with LoadLibrary
+winapi/0003-cmdline-passthrough.diff         runtime: host command line passed through to the program
+winapi/0004-console-output-to-host.diff      runtime: console output to the host's stdout/stderr
+server/0005-module-dir.diff                  runtime: --modules DIR (patched module images outside the game folder)
+server/0006-fxam-empty.diff                  runtime/cpu: fxam reports an empty stack top as empty
+server/0007-version-info-modules.diff        runtime: GetFileVersionInfo reads the version block of any translated module
+server/0008-folder-handles.diff              runtime: CreateFile opens folders with FILE_FLAG_BACKUP_SEMANTICS
+server/0009-heapvalidate.diff                runtime: HeapValidate checks the block against the heap
+server/0010-selftest-fxam-empty.diff         self-test: case for the fxam empty-stack rule
+server/0011-step1-verifier-fixes.diff        runtime: cached game-folder listings, SetFileAttributes, DisableThreadLibraryCalls, console control handlers
+server/0012-loader-lock.diff                 runtime: loader lock around DllMain and TLS callbacks, as Windows
+server/0013-translator-proposed-11-14.diff   translator/runtime: four fixes from the independent translator check
+server/0014-cpu-model-host.diff              runtime: option cpu = host|p3 (host vendor, brand, count; MMX SSE SSE2)
+server/0015-exitprocess-dll-detach.diff      runtime: ExitProcess stops other threads and sends DLL_PROCESS_DETACH
+server/0016-kernel32-version-resource.diff   runtime: version resource of the kernel32 stand-in (XP SP3 5.1.2600.5512)
+server/0017-simplified-marks.diff            runtime: SIMPLIFIED marks on functions that succeed without the full work
+server/0018-fpu-weak-cpu-model.diff          runtime/cpu: weak references so the self-test links fpu.c alone
+server/0019-exitprocess-thread-stop.diff     runtime: ExitProcess stops other threads only outside host locks, waits for each; abandoned locks
+server/0020-dll-thread-detach.diff           runtime: DLL_THREAD_DETACH at a thread's normal end; attach in started order, detach reversed
+server/0021-error-report-in-runtime.diff     runtime: the fatal-error report and the crash handler count themselves into the runtime
+server/0022-watchdog-no-lock.diff            runtime: the ExitProcess watchdog takes no lock, blocks signals, sleeps its full 10 s
+server/0023-depth0-host-code.diff            runtime: icall's memory query and eh_resume's log line count themselves into the runtime
+server/0024-thread-end-last-thread.diff      runtime: ExitThread on the first thread ends that thread only; the last thread's end is ExitProcess
+server/0025-startup-loader-lock.diff         runtime: start-up holds the loader lock until the start-up DLLs are started
+# ---- the client
+client/0026-discovery-lists.diff                           [diagnostic] translator: discovery errors and notes (discovery.txt) and switches with their size source (switches.txt) in the output
+client/0027-sse3-packed.diff                               translator: SSE3 packed forms (addsubps/pd, haddps/pd, hsubps/pd, movshdup, movsldup, lddqu); Wine msvcp80 uses addsubpd
+client/0028-ud2-trap.diff                                  translator: ud2 is a trap with its place, not a discovery error; run-time stops by design listed in stops.txt
+client/0029-3dnow-stops.diff                               translator: 3DNow! instructions are run-time stops by design (the CPU the program sees has none)
+client/0030-computed-run-jumps.diff                        translator: register jumps into a run of code pieces read as switches (cryMemcpy alignment jump, libFLAC sums in FMOD Ex)
+client/0031-string-start-functions.diff                    translator: a code pointer whose first bytes read as a string is a function when its body calls a known function
+client/0032-string-terminator-is-data.diff                 translator: such a pointer is still data when an instruction starts at the string's terminator
+client/0033-switch-bound-in-register.diff                  translator: a switch bound compared against a register (push k; pop reg; cmp idx, reg)
+client/0034-reg-const-stack-write.diff                     translator: a push k ... pop reg constant is void when the pushed word is overwritten through the stack pointer
+client/0035-case-labels-not-functions.diff                 translator: the cases of a switch whose table lies in a code section are not functions of their own
+client/0036-x87-store-rounding-mode.diff                   translator/cpu: fst/fstp to float or double rounds by the x87 control word
+client/0037-code-section-pointers-per-module.diff          translator: CODE_SECTION_POINTERS may name modules (d3dx9_34.dll keeps tables in its code section)
+client/0038-build-config-doc.diff                          [doc] docs: BUILD-CONFIG.md on CODE_SECTION_POINTERS lists and case labels
+client/0039-gcc-dse-constant-addresses.diff                runtime: GCC's RTL dead-store pass off for the generated code (it deleted stores to constant addresses)
+client/0040-selftest-warnings-fail.diff                    [test] self-test: a run that leaves an instruction untranslated fails
+client/0041-d3d9-msaa-device-depth-reference.diff          bridge: no lasting reference on the device's own depth buffer (last Release of the device returned 1)
+client/0042-d3d9-ati1-ati2-lock-size.diff                  bridge: lock size of ATI1/ATI2 texture levels
+client/0043-d3d9-streaming-read-of-dxvk-memory.diff        bridge: copies out of DXVK's write-combined mapped memory with streaming reads
+client/0044-timer-thread-releases-its-stack.diff           runtime: a timeSetEvent thread gives back its guest stack, TEB and TLS when it ends
+client/0045-suspend-resume-thread.diff                     runtime: SuspendThread on the calling thread waits until resumed; suspend counts as on Windows
+client/0046-timer-killed-by-own-callback-detached.diff     runtime: a timer killed by its own callback is detached (host stacks stayed mapped)
+client/0047-heap-segments.diff                             runtime: heaps take as many segments as the arena holds and give wholly free ones back
+client/0048-critical-section-slots.diff                    runtime: critical-section slots made as needed and reused
+client/0049-thread-priority.diff                           runtime: SetThreadPriority kept for GetThreadPriority; option thread_priority keep|apply|lower
+client/0050-pulse-event.diff                               runtime: PulseEvent releases exactly the threads waiting at that moment
+client/0051-sleep0-option.diff                             runtime: option sleep0 yield|nap (Sleep(0) gives the processor away and returns, as on Windows)
+client/0052-process-stop-timers-d3d-bridges.diff           runtime: the ExitProcess thread stop covers timeSetEvent threads and the Direct3D bridges
+client/0053-arena-above-2gb.diff                           runtime: option arena_high: a second range of program memory above 2 GB (large-address-aware exe)
+client/0054-selftest-addresses-above-2gb.diff              [test] self-test: pages above 2 GB and nine cases using them through every memory operand form
+client/0055-usage-counter.diff                             [measurement] runtime: usage counter (option usage): memory per range, heap segments, sections, threads, handles
+client/0056-timer-records-freed.diff                       runtime: a multimedia timer's thread record and Timer freed when its thread ends
+client/0057-arena-high-first.diff                          [test aid] runtime: option arena_high_first (off by default): requests go above 2 GB first
+client/0058-d3d9-lock-traffic-counters.diff                [measurement] bridge: lock traffic counters (d3d9_lock_stats)
+client/0059-x87-tail-call-through-pointer.diff             translator: a tail call through a pointer passes the callee's x87 stack effect on
+client/0060-exit-trace-heap.diff                           [diagnostic] runtime: <PORT>_EXIT_TRACE=1 (off by default) logs HeapFree/HeapReAlloc with caller during the exit
+client/0061-d3d-inventory-early-write.diff                 [measurement] bridge inventory files also written when the last frame window has ended
+client/0062-profile-to-frame.diff                          [measurement] runtime sampler: <PORT>_PROFILE_TO=<frame> writes the samples at that frame
+client/0063-dsound-stale-read-counter.diff                 [measurement] runtime dsound.c: counts stale reads (underruns of a streaming writer)
+client/0064-dsound-log-caller.diff                         [log text] runtime dsound.c: the sound log names the caller of DirectSound calls
+client/0065-thread-host-names.diff                         [measurement] runtime sync.c: host threads named g<index>:<start address> (per-thread CPU use from /proc)
+client/0066-d3d9-shot-on-request.diff                      [test aid] bridge: back-buffer picture of the next frame on request of the scripted input
+client/0067-translatemessage-synchronized-shift.diff       runtime: TranslateMessage reads Shift as of the key messages taken
+client/0068-getcursorpos-follows-host-pointer.diff         runtime: GetCursorPos follows the host pointer
+client/0069-d3d9-present-area.diff                         bridge: where the back buffer shows in the window (d3d9_present_area), for pointer mapping
+client/0070-desktop-is-screen-mode.diff                    runtime: the desktop size is the screen's own mode in pixels
+client/0071-d3d9-modes-from-host.diff                      bridge: mode list and adapter mode are the host screen's
+client/0072-fullscreen-option-a.diff                       bridge/runtime: full screen as a borderless window at the desktop's size (no mode change)
+client/0073-host-focus-activation.diff                     runtime: host focus changes give Windows' activation message sequence
+client/0074-log-cursor-calls.diff                          [measurement] runtime: ShowCursor, SetCursor, SetCursorPos logged (LOG_WIN)
+client/0075-clipcursor-confines-pointer.diff               runtime: ClipCursor confines the host pointer
+client/0076-windowed-size-settles.diff                     runtime: a windowed game gets its size after the restore from maximized (Wayland)
+client/0077-clipcursor-host-call-weak.diff                 runtime: ClipCursor's call into win.c is weak, so builds without win.c link
+client/0078-crt-dllonexit-growth.diff                      runtime: crt_onexit.c, __dllonexit of a translated C runtime with Microsoft's growth rule (build-config HOOKS)
+client/0079-exitprocess-logs-caller.diff                   [log text] runtime: the ExitProcess log line names its caller
+client/0080-dsound-formats-folddown.diff                   runtime dsound.c: secondary buffer formats as Windows (PCM 8-32, float, 1-8 channels), folded down to stereo
+client/0081-dsound-lock-zero-bytes.diff                    runtime dsound.c: Lock of 0 bytes succeeds with empty regions
+client/0082-system32-d3d9-standin.diff                     runtime files.c: C:\WINDOWS\system32\d3d9.dll exists as an empty stand-in entry (SIMPLIFIED)
+client/0083-shot-aids.diff                                 [test aid] bridge: <PORT>_SHOT_ZLEVEL and <PORT>_SHOT_ASYNC for scripted pictures (defaults unchanged)
+client/0084-log-text-calls.diff                            [measurement] runtime: --log text records code pages, flags and callers of text conversions (textlog.c)
+client/0085-code-pages.diff                                runtime: code pages 1252/437/850/20127/UTF-8 as Windows answers them (codepage.c)
+client/0086-xinput-connected-only-with-a-controller.diff   runtime: XInput users answer NOT_CONNECTED unless a controller is connected
+client/0087-joystick-events-without-focus.diff             runtime: SDL joystick events taken without keyboard focus, as XInput
+client/0088-mouse-wheel-message-and-key-state.diff         runtime: WM_MOUSEWHEEL, MK_ key state in mouse messages, X buttons
+client/0089-cursors.diff                                   runtime: cursors as Windows (LoadCursor, SetCursor, ShowCursor, class cursor, WM_SETCURSOR)
+client/0090-relative-mouse-hidden-cursor.diff              runtime: relative mouse mode while a non-exclusive DirectInput mouse is acquired with the cursor hidden
+client/0091-x87-effect-unknown-after-pointer-call.diff     translator: a function that reads below its entry depth after a call through a pointer with an assumed x87 effect gets an unknown effect, so its callers keep the stack in the CPU record
+client/0092-x87-watch.diff                                 [diagnostic] runtime: x87 watch, CRYCLI_X87_WATCH=1 in the client: reports x87 top drift (fxam with the top not 0, fldenv moving the top, a pointer call that pops below empty); off by default

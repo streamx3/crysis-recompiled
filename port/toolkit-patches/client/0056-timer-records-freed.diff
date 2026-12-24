@@ -1,0 +1,91 @@
+runtime: a multimedia timer's thread record (0037's rt_thread_start) and its Timer are freed when the timer's thread ends (Crysis arms ~60 one-shot timers a second: both grew without end, and the record list is walked under klock at every thread end)
+diff -ruN E/runtime/win32/sync.c F/runtime/win32/sync.c
+--- E/runtime/win32/sync.c
++++ F/runtime/win32/sync.c
+@@ -805,6 +805,7 @@
+         rt_stop_park();
+ }
+ 
++static unsigned long rt_threads_ended;  /* records of such threads given back (rt_thread_end), for the usage count */
+ void rt_thread_end(void)
+ {
+     Thread *t = rt_self;
+@@ -813,6 +814,20 @@
+     pthread_mutex_lock(&klock);
+     t->finished = 1;
+     kick();
++    /* its record leaves the list and is freed (nothing else names it: it has no handle, and its CPU does not
++       point back to it), unless a process stop has begun, which walks the list. Kept, a game arming a one-shot
++       timer ~60 times a second (Crysis' CRI video code) grew the list every thread end and stop walk under klock
++       by 216,000 records an hour (port/client/verify of client-runtime, point 3). */
++    if (!__atomic_load_n(&rt_stopping, __ATOMIC_SEQ_CST)) {
++        for (Thread **pp = &all_threads; *pp; pp = &(*pp)->all_next)
++            if (*pp == t) {
++                *pp = t->all_next;
++                rt_threads_ended++;
++                rt_self = NULL;
++                free(t);
++                break;
++            }
++    }
+     pthread_mutex_unlock(&klock);
+ }
+ 
+@@ -1444,6 +1459,7 @@
+         u->threads_made++;
+         u->threads_alive += !t->finished;
+     }
++    u->threads_made += (int)rt_threads_ended;
+     for (int i = 1; i < MAXH; i++)
+         u->handles += htab[i].type != H_FREE;
+     u->handles_max = MAXH - 1;
+diff -ruN E/runtime/win32/winmm.c F/runtime/win32/winmm.c
+--- E/runtime/win32/winmm.c
++++ F/runtime/win32/winmm.c
+@@ -24,6 +24,7 @@
+     volatile int stop;
+     pthread_t pt;
+     int started;                         /* its host thread exists (not in --test, not once a process stop began) */
++    int detached;                        /* nobody joins its thread: the thread frees the Timer when it ends */
+     CPU *cpu;
+ } Timer;
+ #define MAXT 16
+@@ -57,7 +58,7 @@
+         int mine = t->id >= 1 && t->id <= MAXT && timers[t->id - 1] == t;
+         if (mine) timers[t->id - 1] = NULL;
+         pthread_mutex_unlock(&tlock);
+-        if (mine) pthread_detach(pthread_self());   /* (timeKillEvent no longer finds it to join) */
++        if (mine) { pthread_detach(pthread_self()); t->detached = 1; }   /* (timeKillEvent no longer finds it to join) */
+     }
+     /* the timer's thread ends here (a one-shot that fired, or a timer timeKillEvent stopped): its guest stack, TEB
+        and TLS blocks go to the next thread made with that stack size, as a finished thread's do (cpu_release,
+@@ -67,6 +68,10 @@
+     extern void cpu_release(CPU *c);
+     cpu_release(t->cpu);
+     rt_thread_end();
++    /* (a detached timer's record is no one else's now: the slot was cleared before the detach. A joined one is
++       freed by the timeKillEvent that joined it. Both were never freed, ~60 a second in Crysis' menu) */
++    if (t->detached)
++        free(t);
+     return NULL;
+ }
+ 
+@@ -137,12 +142,17 @@
+         int d = rt_unlocked_begin();
+         pthread_join(t->pt, NULL);
+         rt_unlocked_end(d);
++        LOG(LOG_THREAD, "timeKillEvent(%u)", id);
++        free(t);                        /* (its thread has ended: nothing names the record any more) */
++        return 0;
+     }
+-    else if (t->started && pthread_equal(t->pt, pthread_self()))
++    else if (t->started && pthread_equal(t->pt, pthread_self())) {
++        t->detached = 1;
+         /* the timer's own callback killed it: nobody will join this thread, so it must not stay joinable, or
+            its host stack (8 MB of address space, its touched pages resident) outlives it (port/client/gfx r05:
+            Crysis' CRI code does this ~60 times a second; VmSize grew 0.5 GB/s, VmRSS 0.55 MB/s) */
+         pthread_detach(t->pt);
++    }
+     LOG(LOG_THREAD, "timeKillEvent(%u)", id);
+     return 0;
+ }

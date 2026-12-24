@@ -1,0 +1,53 @@
+a code pointer whose first bytes read as a short string is a function after all when its body calls a known function (CrySoundSystem 0x3605e550 was turned away as data); test in port/client/translate/tests/discovery
+--- a/translator/discover.py
++++ b/translator/discover.py
+@@ -56,15 +56,18 @@
+     return n >= 4 and 2 * n + 1 < len(b) and b[2 * n] == 0 and b[2 * n + 1] == 0
+ 
+ 
+-def data_at(pe, dec, a, n=3):
++def data_at(pe, dec, a, n=3, calls_code=False):
+     """Bytes at a that are data, not a function's start (code pointers found in data, exports):
+     - one of the first n instructions reads across a relocated word: a relocation inside a real
+       instruction lies wholly inside it, after its opcode (C++ FuncInfo records that `mov eax,
+       offset FuncInfo` names, vtables, CRuntimeClass and message-map structures in MFC71's .text:
+       ~520 of its "functions" [verified: work/upstream/REVIEW-pcrecomp-discovery.md, LA Rush]);
+     - a NUL-terminated string (pcrecomp 6d1af42: `push offset "CLSID"`), unless it opens with two
+-      register pushes (62d538b: push ebx; push esi; push edi; push 0 reads "SVWj") or its first
+-      instructions hold a relocated address.
++      register pushes (62d538b: push ebx; push esi; push edi; push 0 reads "SVWj"), its first
++      instructions hold a relocated address, or (calls_code) the body walked from it calls or jumps to
++      a function that is already known: a string's bytes do not decode to a call that lands on a
++      function's start (Crysis' CrySoundSystem 0x3605e550, a factory only a table in data names:
++      `push esi; push 0x2860; mov esi, ecx; call operator new` reads "Vh`(" + NUL).
+     Only in a module with relocations: without them neither test can tell."""
+     sites = getattr(pe, 'reloc_sites', None)
+     if not sites:
+@@ -76,7 +79,7 @@
+         # Nitronic Rush's exe, 120 real functions lost to the string rule before this])
+         return False
+     b0, b1 = pe.u8(a), pe.u8(a + 1)
+-    if not (0x50 <= b0 <= 0x57 and 0x50 <= b1 <= 0x57) and _string_at(pe, a):
++    if not (0x50 <= b0 <= 0x57 and 0x50 <= b1 <= 0x57) and not calls_code and _string_at(pe, a):
+         # ... in a relocated module, code that uses an address has the relocation inside its
+         # instruction: a string-looking start whose first instructions hold one is code (LA Rush's
+         # `push offset dtor; call _atexit` static initializers)
+@@ -680,7 +683,9 @@
+         # LIXS) was then refused as inside it
+         if self.pe.u8(f.entry) in (0x90, 0xcc):
+             return False
+-        if data_at(self.pe, self.dec, f.entry):
++        known = getattr(self, '_known', ())
++        if data_at(self.pe, self.dec, f.entry,
++                   calls_code=bool(f.tails) or any(t in known and t != f.entry for t in f.calls)):
+             return False                    # (a relocated word or a string is data, relocated or not)
+         if any(_never_compiled(i) for i in f.insns.values()):
+             return False                    # (data that decodes: L.A. Rush's MFC71 0x7c171c20, 0x7c173a2c)
+@@ -716,6 +721,7 @@
+         """seeds: trusted entries. ptr_candidates: code addresses found in data (validated)."""
+         known = set(seeds) | self.extra
+         known -= self.not_entries
++        self._known = known                 # (acceptable_candidate: does a candidate call known functions?)
+         rejected = {}
+         for rnd in range(20):
+             rejected = {}                # looked at again each round: bodies change as entries settle

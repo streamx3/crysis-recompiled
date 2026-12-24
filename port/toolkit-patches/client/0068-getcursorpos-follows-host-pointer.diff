@@ -1,0 +1,41 @@
+GetCursorPos follows the host pointer (screen coordinates of the game's client area); it kept 320,240 while the menu reads it every frame.
+--- a/runtime/win32/user32.c
++++ b/runtime/win32/user32.c
+@@ -1089,6 +1089,20 @@
+                      ((uint32_t)cursor_y << 16) | ((uint32_t)cursor_x & 0xffff));
+ }
+ 
++/* (port/client/input) the host pointer moved to (x, y) of the input window's client area (game
++   pixels, win.c): the cursor GetCursorPos answers follows it, in screen coordinates as on Windows
++   (the client area's origin added). Before, only the window messages carried the pointer and
++   GetCursorPos kept PORT_CURSOR_START (320, 240) whatever the pointer did [measured: port/client/input
++   run t02, the menu calls GetCursorPos once a frame]. */
++void host_mouse_client(int x, int y)
++{
++    int32_t ox = 0, oy = 0;
++    Win *w = win_of(input_hwnd());
++    if (w) client_origin(w, &ox, &oy);
++    cursor_x = ox + x;
++    cursor_y = oy + y;
++}
++
+ void host_mouse_where(int *x, int *y) { *x = cursor_x; *y = cursor_y; }
+ API(USER32, GetCursorPos, 1) { W32(ARG(0), (uint32_t)cursor_x); W32(ARG(0) + 4, (uint32_t)cursor_y); return 1; }
+ API(USER32, SetCursorPos, 2) { cursor_x = (int32_t)ARG(0); cursor_y = (int32_t)ARG(1); return 1; }
+--- a/runtime/win32/win.c
++++ b/runtime/win32/win.c
+@@ -726,7 +726,13 @@
+                 extern void raw_mouse(int dx, int dy, int button, int down, int wheel);
+                 raw_mouse((int)lroundf(e.motion.xrel * k), (int)lroundf(e.motion.yrel * k), -1, 0, 0);
+             }
+-            post_message(0x0200, 0, mouse_lparam(e.motion.x, e.motion.y));
++            {
++                uint32_t lp = mouse_lparam(e.motion.x, e.motion.y);
++                extern void host_mouse_client(int x, int y);
++                if (!input_mouse_captured())        /* (an exclusive DirectInput mouse holds the cursor still) */
++                    host_mouse_client((int)(lp & 0xffff), (int)(lp >> 16));
++                post_message(0x0200, 0, lp);
++            }
+             break;
+         case SDL_EVENT_MOUSE_BUTTON_DOWN:
+         case SDL_EVENT_MOUSE_BUTTON_UP: {

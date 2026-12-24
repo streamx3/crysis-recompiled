@@ -1,0 +1,79 @@
+runtime: option arena_high_first (test aid, off by default): requests without an address go above 2 GB first (all, or only the runtime's heap and VirtualAlloc), to exercise addresses above 2 GB from the start of a run, as Windows' MEM_TOP_DOWN test setting does
+--- a/runtime/win32/mem.c
++++ b/runtime/win32/mem.c
+@@ -42,6 +42,18 @@
+ #define PORT_ARENA_LOW_RESERVE 0x04000000u
+ #endif
+ static int high_on;
++/* option arena_high_first (a TEST AID, off by default; port/client/level): requests without an address go to the high
++   range first, so the program's heaps, VirtualAlloc'ed memory and the bridges' guest copies get addresses at or above
++   2 GB from the start instead of only once the low range is full. It plays the part of Windows' test setting
++   AllocationPreference = MEM_TOP_DOWN (REMEMBERED: the documented way to test a large-address-aware program), without
++   its top-down order. Stacks and module images stay low as always.
++   Values: off; all (every request without an address); runtime (the runtime's own heap, galloc: the bridges' guest
++   copies, COM objects, and VirtualAlloc without an address; the program's own heaps keep the normal order). "runtime"
++   exists because a program's DLL may itself not be large-address-aware: Microsoft's d3dx9_34 tells its constant
++   handles from names by the sign of the handle unless the caller asked for D3DXCONSTTABLE_LARGEADDRESSAWARE, so its
++   objects above 2 GB are taken for strings (port/client/level m02). */
++static int high_first;                  /* 0 off, 1 all, 2 runtime */
++static uint32_t rt_heap;                /* (the runtime's own heap: galloc, below) */
+ 
+ int mem_high(void) { return high_on; }
+ int mem_in_arena(uint32_t a)
+@@ -66,6 +78,11 @@
+         m = mmap((void *)(uintptr_t)ARENA_HIGH_START, ARENA_HIGH_END - ARENA_HIGH_START, PROT_READ | PROT_WRITE,
+                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
+         high_on = m == (void *)(uintptr_t)ARENA_HIGH_START;
++        const char *hf = option_str("arena_high_first", "off");
++        high_first = !high_on ? 0 : !strcmp(hf, "all") || !strcmp(hf, "on") || !strcmp(hf, "1") ? 1 : !strcmp(hf, "runtime") ? 2 : 0;
++        if (high_first)
++            LOG(LOG_ALWAYS, "program memory: arena_high_first=%s: %s go above 2 GB first (test aid)", hf,
++                high_first == 1 ? "all requests without an address" : "the runtime's heap and VirtualAlloc without an address");
+         if (high_on)
+             LOG(LOG_ALWAYS, "program memory: %08x-%08x (%u MB) and %08x-%08x (%u MB)", ARENA_START, ARENA_END,
+                 (ARENA_END - ARENA_START) >> 20, ARENA_HIGH_START, ARENA_HIGH_END, (ARENA_HIGH_END - ARENA_HIGH_START) >> 20);
+@@ -137,18 +154,23 @@
+     return cand + size <= hi ? (uint32_t)cand : 0;
+ }
+ 
+-/* where a request without an address goes (the ranges' comment above); low_only: a thread's stack */
+-static uint32_t region_place(uint32_t size, int low_only)
++/* where a request without an address goes (the ranges' comment above); low_only: a thread's stack;
++   program_heap: a segment of one of the program's heaps (arena_high_first=runtime leaves those in the normal order) */
++static uint32_t region_place_for(uint32_t size, int low_only, int program_heap)
+ {
+     uint32_t a;
+     if (!high_on || low_only)
+         return place_in(ARENA_START, ARENA_END, size);
++    if ((high_first == 1 || (high_first == 2 && !program_heap)) &&
++        (a = place_in(ARENA_HIGH_START, ARENA_HIGH_END, size)) != 0)
++        return a;
+     if ((a = place_in(ARENA_START, ARENA_END - PORT_ARENA_LOW_RESERVE, size)) != 0)
+         return a;
+     if ((a = place_in(ARENA_HIGH_START, ARENA_HIGH_END, size)) != 0)
+         return a;
+     return place_in(ARENA_START, ARENA_END, size);
+ }
++static uint32_t region_place(uint32_t size, int low_only) { return region_place_for(size, low_only, 0); }
+ 
+ static uint32_t vm_alloc_at(uint32_t addr, uint32_t size, int low_only)
+ {
+@@ -413,7 +435,8 @@
+     uint32_t min = (need + 16 + 0xffff) & ~0xffffu, sz = heap_step(h->bytes), seg;
+     if (sz < min)
+         sz = min;
+-    while (!(seg = region_place(sz, 0)) && sz > min)
++    int prog = !rt_heap || h != heap_of(rt_heap);
++    while (!(seg = region_place_for(sz, 0, prog)) && sz > min)
+         sz = sz / 2 > min ? (sz / 2 + 0xffff) & ~0xffffu : min;
+     if (!seg)
+         return 0;
+@@ -692,8 +715,6 @@
+ }
+ 
+ /* ------------------------------------------------------------------ runtime-owned blocks */
+-static uint32_t rt_heap;
+-
+ uint32_t galloc(uint32_t size)
+ {
+     if (!rt_heap)

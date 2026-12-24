@@ -8,13 +8,16 @@ recompilation of the game's own binaries. Correct resolution and display-mode ha
 
 ## You must own the game
 
-This repository contains no game files, no builds and nothing that makes the game
-playable without your own copy. Every script reads your own installation (`CRYSIS_GAME`)
-and writes to a work folder you choose (`CRYSIS_WORK`). Output lifted from the game
-binaries (generated C and anything derived from it) is not distributed here. The only
-game-related data in this repository are file names, sizes, hashes and header values of
-the GOG build 6156 executables and DLLs (`config/`), used to check that you have the
-same build.
+This repository contains no game files, no builds and nothing that makes the game playable
+without your own copy. The checking scripts (`scripts/manifest`, `scripts/provenance`) and
+the examples of the lift scripts read your own installation (`CRYSIS_GAME`); the Proton
+runs and the native server and client read the game from `$CRYSIS_WORK/game`, a copy of
+your installation that you make yourself (another folder can be named with `GAME_DIR`,
+`SERVER_GAME` or `CLIENT_GAME`). Output goes to the work folder you choose
+(`CRYSIS_WORK`). Output lifted from the game binaries (generated C and anything derived
+from it) is not distributed here. The only game-related data in this repository are file
+names, sizes, hashes and header values of the GOG build 6156 executables and DLLs
+(`config/`), used to check that you have the same build.
 
 ## Status (December 2026)
 
@@ -54,8 +57,8 @@ same build.
   Decision: build on AntiStatic, Linux first; first target the 32-bit headless server.
 - Native server: the 32-bit headless server (17 modules, 57,268 functions translated,
   Wine's C runtime included) runs as a native Linux x86-64 program, with no game function
-  replaced. It boots, loads `multiplayer/ia/armada` (about 1.1 s alone, measured with the round-2 binary; 1.6 to 13.6 s with
-  4 servers at a time on a machine loaded by other jobs) and shuts down through the Windows
+  replaced. It boots, loads `multiplayer/ia/armada` (about 1.1 s with one server on the
+  machine, measured with the round-2 binary) and shuts down through the Windows
   console-control path. The published state is the fourth round of the server work: in its
   last series 30 of 30 boots loaded the map with 0 crashes, and its independent check booted
   it 172 times: all ended with host status 0, and every stop after the level was loaded
@@ -65,8 +68,66 @@ same build.
   are listed in the port README. No client has connected yet. How to build it from your own copy:
   [port/README.md](port/README.md). Write-up:
   [docs/experiments/2026-12-native-server.md](docs/experiments/2026-12-native-server.md).
-- Not done: a native build of the game client (renderer, sound, input), a warm-cache
-  re-run of the 64-bit DX9 benchmark at the baseline resolution, the in-game resolution list.
+- Native client (32-bit modules, DX9): 27 modules (the launcher, the game's DLLs, Wine's C
+  runtime and Microsoft's d3dx9_34.dll) translated, 80,458 functions, linked with the
+  toolkit's runtime, the Direct3D 9 bridge into natively built DXVK 3.1.1, and sound on
+  SDL3. The published state is the second merged build ("merged2") with a translator fix for
+  its one crash (program `0ad97c3b...`). In scripted test runs (headless compositor, sound
+  captured to a file) merged2 went in one run from the main menu through NEW GAME, the intro
+  video with its 5.1 sound folded to stereo, the level `island` and its intro, player control,
+  looking, moving, quick save and load, back to the main menu and QUIT, ending with status 0;
+  firing was shown in separate play runs. An independent check of merged2 rebuilt its sources
+  from the recorded diffs, relinked the program to the same SHA-256, found no game code changed
+  beyond the launcher's patches, and repeated the main runs: START GAME 3 of 3, 10 of 10 level
+  runs and 3 of 3 timedemos ending with status 0, a play run with fire, F5, F9 and QUIT, a
+  15-minute session. A clean-room build of merged2 from the published instructions gave a
+  program bit-identical to the work build's.
+  Fixed after merged2: the game stopped with a FATAL error when it reloaded the last save after
+  the player died in the water. The cause was a translator defect in the x87 stack model; the
+  fixed program came through 11 of 11 deaths (8 of them of the kinds that crashed merged2) and
+  the same scripted path to status 0. An independent check of the fixed program confirmed the
+  fix (every death it caused, 16 in all, was followed by the reload and more play, status 0;
+  merged2's program crashed 2 of 2 times on the same script) and found the translator rule of
+  the fix right but not complete: four of five small test programs of its own fail with the
+  fixed toolkit by the same mechanism, though a scan found no such case in the 27 modules of
+  this build. A second clean-room build from the published instructions gave a program
+  bit-identical to the fixed work build. On the idle machine, at 1280x800, the fixed program's
+  mean was 2.0 % lower than merged2's (the mean lower in every pass; at 1920x1200 passes 2-3
+  equal), inside the run-to-run spread; with two runs per side a difference of this size is
+  neither shown nor excluded.
+  The desktop path (X11, real X input events, full screen, a sound server with a null sink)
+  was rehearsed inside the sandbox with another runner; the published desktop runner has only
+  been dry-run. On 2026-12-24 the owner of the test machine played the fixed program on its real
+  desktop for the first time (an X11 session with Cinnamon at 1920x1200, PipeWire), started with
+  the rehearsal's sandboxed runner, which is not published: the level `island` past three
+  enemy soldiers (the owner's report), 0 FATAL lines; "everything looks nice" is the
+  owner's judgement; nothing was reported about the sound. Two faults showed there, both open in
+  the published state (a fix is being worked on): after a change of resolution in full screen
+  the pointer stays held to the old size, so the lower menu items cannot be reached; and
+  switching with Alt+Tab felt very unresponsive to the owner (a likely reason, INFERRED: while
+  its window is not focused the game draws very rarely, and the runtime reads the host's events
+  only once per frame).
+  Open: the two faults of the desktop session above; the logo videos and the 5.1 setting cannot
+  be reached; quick loads pause for seconds (seen on the shared test machine only, not timed on
+  an idle one); the mouse wheel scrolls no list, which the original under Proton does not do
+  either (one check by the owner, not repeated).
+  Frame rate on the idle machine (island GPU timedemo, 1280x800, passes 1-3 of 2,000 frames):
+  on 2026-12-21 the first merged build gave 54.6 / 54.1 / 53.8 fps against 43.9 / 45.8 / 46.7
+  under Proton (one run per cell). On 2026-12-22, with the GPU held by its power limit for
+  most of every run, the first merged build and merged2 both gave about 46-49 fps in their
+  steady runs (two runs each, alternately; no Proton run that day), and later that day merged2
+  and the fixed program gave 46.3-48.9 and 45.3-48.4 fps (two runs each, alternately, the
+  same conditions). The native figures thus
+  changed by 10-17 % from one day to the next, about as much as the gap to Proton, and the two
+  set-ups also differ in ways listed, with all conditions, in the client document.
+  How to build it: [port/CLIENT.md](port/CLIENT.md). Write-up, with pictures:
+  [docs/experiments/2026-12-native-client.md](docs/experiments/2026-12-native-client.md).
+- Not done: a warm-cache re-run of the 64-bit DX9 benchmark at the baseline resolution, a
+  client connecting to the native server, the 64-bit and DX10 paths natively, the in-game
+  resolution list under Proton; in the native client: inland play, AI fights, vehicles, later
+  levels, the published desktop runner itself, a Wayland desktop session, other graphics cards,
+  play on the real desktop beyond the point the owner reached, and a judgement of the sound by
+  ear.
 
 Details and all numbers: [docs/experiments/2026-12-baseline-and-lift.md](docs/experiments/2026-12-baseline-and-lift.md).
 Runtime bake-off (AntiStatic against pcrecomp on ijl15.dll and a lifted Wine msvcr80.dll):
@@ -79,6 +140,8 @@ Apple Silicon Mac (memory layout, x87 and SSE under Rosetta 2, speed):
 
     config/                 modules.sha256 and pe-summary.tsv for Bin32/ and Bin64/ of GOG build 6156
     docs/experiments/       experiment reports
+    docs/img/client/        pictures of the native client used in its write-up (game frames scaled down to at most
+                            960 pixels wide)
     scripts/env.example.sh  environment variables used by all scripts (copy, edit, source)
     scripts/baseline/       Proton launcher, benchmark harness, window capture helpers
     scripts/manifest/       writes the files in config/ from your installation
@@ -93,7 +156,8 @@ Apple Silicon Mac (memory layout, x87 and SSE under Rosetta 2, speed):
     scripts/mac/            one-command host test for an Apple Silicon Mac (also runs on Linux)
     results/mac-test/       results of that test, one folder per run
     port/                   native Linux build of the 32-bit headless server: build config, toolkit diffs,
-                            host code, scripts, test suites (see port/README.md)
+                            host code, scripts, test suites (see port/README.md); the native client in
+                            port/client/ (see port/CLIENT.md)
 
 ## Reproducing the Proton baseline
 

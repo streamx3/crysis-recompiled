@@ -1,0 +1,100 @@
+d3d9.c (test aids, defaults unchanged): <PORT>_SHOT_ZLEVEL sets the zlib level of scripted back-buffer pictures; <PORT>_SHOT_ASYNC=1 writes them on a thread of their own
+--- a/runtime/d3d9/d3d9.c
++++ b/runtime/d3d9/d3d9.c
+@@ -862,7 +862,8 @@
+ }
+ 
+ /* the last frame read: PNG rows (a filter byte, then R G B a pixel) */
+-static struct { uint8_t *raw; uint32_t w, h, format; unsigned long frame; } shot;
++struct shotbuf { uint8_t *raw; uint32_t w, h, format; unsigned long frame; };
++static struct shotbuf shot;
+ 
+ /* the back buffer (a surface of dev's) read into shot: 1 if it was */
+ static int shot_read(void *dev, void *bb)
+@@ -902,29 +903,68 @@
+     return ok;
+ }
+ 
+-static int shot_write(const char *path)
++static int shot_write_from(const struct shotbuf *sb, const char *path)
+ {
+-    if (!shot.raw) return 0;
+-    size_t rowb = 1 + 3 * (size_t)shot.w;
+-    uLongf zn = compressBound(rowb * shot.h);
++    if (!sb->raw) return 0;
++    size_t rowb = 1 + 3 * (size_t)sb->w;
++    uLongf zn = compressBound(rowb * sb->h);
+     uint8_t *z = malloc(zn);
+-    compress2(z, &zn, shot.raw, rowb * shot.h, 6);
++    /* <PORT>_SHOT_ZLEVEL (a test aid, default 6): the PNG's zlib level; 0 or 1 make a scripted picture stall the
++       frame far less (a level-6 picture of 1280x800 held the game's thread 0.6-0.7 s, long enough to starve a sound
++       buffer the game refills from its frame loop) */
++    static int zlevel = -2;
++    if (zlevel == -2) {
++        const char *e = port_getenv("SHOT_ZLEVEL");
++        zlevel = e && *e ? atoi(e) : 6;
++        if (zlevel < 0 || zlevel > 9) zlevel = 6;
++    }
++    compress2(z, &zn, sb->raw, rowb * sb->h, zlevel);
+     FILE *f = fopen(path, "wb");
+     if (f) {
+         static const uint8_t sig[8] = {0x89, 'P', 'N', 'G', 13, 10, 26, 10};
+-        uint32_t w = shot.w, h = shot.h;
++        uint32_t w = sb->w, h = sb->h;
+         fwrite(sig, 1, 8, f);
+         uint8_t ih[13] = {w >> 24, w >> 16, w >> 8, w, h >> 24, h >> 16, h >> 8, h, 8, 2, 0, 0, 0};
+         png_chunk(f, "IHDR", ih, 13);
+         png_chunk(f, "IDAT", z, (uint32_t)zn);
+         png_chunk(f, "IEND", NULL, 0);
+         fclose(f);
+-        LOG(LOG_ALWAYS, "frame %lu saved to %s (%ux%u, format %u)", shot.frame, path, w, h, shot.format);
++        LOG(LOG_ALWAYS, "frame %lu saved to %s (%ux%u, format %u)", sb->frame, path, w, h, sb->format);
+     }
+     free(z);
+     return f != NULL;
+ }
+ 
++static int shot_write(const char *path) { return shot_write_from(&shot, path); }
++
++/* <PORT>_SHOT_ASYNC=1 (a test aid, off by default): a scripted picture is compressed and written by a thread of its own,
++   so the frame waits only for the read-back (a picture held the game's thread 0.5-0.75 s otherwise) */
++struct shotjob { struct shotbuf sb; char path[1024]; };
++static void *shot_job(void *arg)
++{
++    struct shotjob *j = arg;
++    shot_write_from(&j->sb, j->path);
++    free(j->sb.raw);
++    free(j);
++    return NULL;
++}
++static void shot_write_async(const char *path)
++{
++    struct shotjob *j = calloc(1, sizeof *j);
++    size_t n = (1 + 3 * (size_t)shot.w) * shot.h;
++    if (!j || !shot.raw || !(j->sb.raw = malloc(n))) { free(j); shot_write(path); return; }
++    memcpy(j->sb.raw, shot.raw, n);
++    j->sb.w = shot.w; j->sb.h = shot.h; j->sb.format = shot.format; j->sb.frame = shot.frame;
++    snprintf(j->path, sizeof j->path, "%s", path);
++    LOG(LOG_ALWAYS, "frame %lu read for %s (written by a thread)", shot.frame, path);
++    pthread_t t;
++    pthread_attr_t at;
++    pthread_attr_init(&at);
++    pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
++    if (pthread_create(&t, &at, shot_job, j)) { shot_write(path); free(j->sb.raw); free(j); }
++    pthread_attr_destroy(&at);
++}
++
+ /* main.c's --shot, after the frame read below was presented */
+ int d3d_write_png(const char *path)
+ {
+@@ -985,7 +1025,9 @@
+         snprintf(req, sizeof req, "%s", shot_req);
+         shot_req[0] = 0;
+         pthread_mutex_unlock(&shot_req_lock);
+-        if (req[0]) shot_write(req);
++        static int async = -1;
++        if (async < 0) { const char *e = port_getenv("SHOT_ASYNC"); async = e && *e && strcmp(e, "0"); }
++        if (req[0]) { if (async) shot_write_async(req); else shot_write(req); }
+     }
+     if (!(wanted & 1)) return;
+     char path[1200];

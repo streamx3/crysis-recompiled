@@ -1,0 +1,189 @@
+ud2 is translated as the trap it is (trap_ud2 stops with its place, like int3) and is no longer a discovery error or an untranslated instruction; run-time stops by design are listed in stops.txt; self-test case
+--- a/runtime/cpu/cpu.h
++++ b/runtime/cpu/cpu.h
+@@ -278,6 +278,7 @@
+ void nonlocal_jump(CPU *c, uint32_t site, uint32_t target);
+ void unsupported(CPU *c, uint32_t site, const char *what);
+ void trap_int3(CPU *c, uint32_t site);
++void trap_ud2(CPU *c, uint32_t site);
+ void div_fault(CPU *c, uint32_t site);
+ void fell_off(CPU *c, uint32_t site);
+ void returned_from_noreturn(CPU *c, uint32_t site);
+--- a/runtime/win32/main.c
++++ b/runtime/win32/main.c
+@@ -490,6 +490,14 @@
+     (void)c;
+     fatal("int3 at %08x", site);
+ }
++/* ud2: the invalid-opcode trap a compiler puts where code cannot go on (Wine's msvcr80, built by GCC: after a
++   load through a pointer known to be null). Windows would raise EXCEPTION_ILLEGAL_INSTRUCTION; like int3 it
++   stops the program here with its place. */
++void trap_ud2(CPU *c, uint32_t site)
++{
++    (void)c;
++    fatal("ud2 (invalid-opcode trap: code its compiler marked as never reached) at %08x", site);
++}
+ void div_fault(CPU *c, uint32_t site)
+ {
+     (void)c;
+--- a/translator/codegen.py
++++ b/translator/codegen.py
+@@ -1123,6 +1123,11 @@
+         if m == 'int3':
+             E('SAVE(); trap_int3(c, %s); return;' % hx(a))
+             return True
++        if m == 'ud2':
++            # the invalid-opcode trap a compiler puts where code cannot go on (GCC after a load through a
++            # pointer it knows is null, __builtin_trap): a stop that says so, like int3's
++            E('SAVE(); trap_ud2(c, %s); return;' % hx(a))
++            return True
+         if m in STRING and not xmm_form(ops):
+             return self.string(i, pre, m)       # (SSE2's movsd / cmpsd name xmm registers: simd)
+         if m in simd.MNEMONICS:
+--- a/translator/discover.py
++++ b/translator/discover.py
+@@ -25,6 +25,18 @@
+ MMX = {'movd', 'punpcklbw', 'pmullw', 'paddusw', 'psraw', 'packsswb'}
+ 
+ 
++def stop_kind(i):
++    """An instruction of real code that is translated as a deliberate run-time stop, not an error of discovery
++    (in a code pointer found in data it still counts against the candidate, is_weird: there it is far more
++    likely data). The kinds:
++    'trap'    ud2, the invalid-opcode trap GCC and Clang put where code cannot go on (after a load through a
++              pointer known to be null, __builtin_trap)
++    """
++    if i.mn == 'ud2':
++        return 'trap'
++    return None
++
++
+ def _string_at(pe, a):
+     """a NUL-terminated run of 4+ printable characters at a, ASCII or UTF-16"""
+     b = pe.bytes(a, 64)
+@@ -134,6 +146,7 @@
+         self.calls = set()        # direct call targets
+         self.code_imms = set()    # immediates pointing into .text
+         self.errors = []          # (addr, message)
++        self.stops = {}           # insn addr -> kind: translated as a run-time stop by design (stop_kind)
+         self.has_ret = False
+         self.indirect_jumps = set()   # jmp reg/mem that is not a jump table: a tail call
+         self.import_tails = {}    # insn addr -> iat address (jmp [__imp_X])
+@@ -435,7 +448,7 @@
+         rec = _Asked(known)
+         self._ndeps = {}
+         f = self._traverse(entry, rec, first_error)
+-        if first_error and f.errors:
++        if first_error and (f.errors or f.stops):
+             return f                    # (cut short at its first error: not kept)
+         kd, nd = rec.deps, self._ndeps
+         self._tcache[entry] = (f, frozenset(a for a, v in kd.items() if v), frozenset(a for a, v in kd.items() if not v),
+@@ -449,7 +462,7 @@
+         body_ends = {}
+         todo = [entry]
+         while todo:
+-            if first_error and f.errors:
++            if first_error and (f.errors or f.stops):
+                 break                   # (a candidate's check: one error decides, and only the first is kept)
+             a = todo.pop()
+             if a in f.insns:
+@@ -467,7 +480,11 @@
+             if w is None:
+                 w = weird[a] = is_weird(i)
+             if w:
+-                f.errors.append((a, 'unexpected instruction ' + i.text))
++                k = stop_kind(i)
++                if k:
++                    f.stops[a] = k      # (a run-time stop by design, not an error: stop_kind)
++                else:
++                    f.errors.append((a, 'unexpected instruction ' + i.text))
+             if m in ('ret', 'retn'):
+                 f.has_ret = True
+             elif m in TERMINATORS:
+@@ -572,8 +589,8 @@
+         return f
+ 
+     def acceptable_candidate(self, f):
+-        if f.errors or not f.insns:
+-            return False
++        if f.errors or f.stops or not f.insns:
++            return False                    # (a stop-by-design instruction in a code pointer found in data: data)
+         # no function starts on alignment padding: a stray data word pointing at the nops before
+         # a function made the padding one and the real method behind it (a vtable's, 0x425550 in
+         # LIXS) was then refused as inside it
+@@ -660,7 +677,8 @@
+                             new.append(cand)
+                             occupied.update(g.insns)
+                         else:
+-                            rejected[cand] = g.errors[:1] or ['inside an instruction']
++                            rejected[cand] = g.errors[:1] or [(a, 'unexpected instruction ' + g.insns[a].text)
++                                                              for a in sorted(g.stops)][:1] or ['inside an instruction']
+                     pending_cands = set()
+                 work = new
+             # bodies depend on the full entry set: redo them all
+@@ -709,7 +727,7 @@
+             for e, f in funcs.items():
+                 if e in returns:
+                     continue
+-                if f.has_ret or f.indirect_jumps or f.import_tails or f.errors or \
++                if f.has_ret or f.indirect_jumps or f.import_tails or f.errors or f.stops or \
+                         any(t in returns for t in f.tails.values()) or \
+                         any(t in returns for t in f.fall_tails.values()):
+                     returns.add(e)
+--- a/translator/recomp.py
++++ b/translator/recomp.py
+@@ -417,6 +417,19 @@
+         print('  %08x: no code at this entry (%s): a stub that stops with a message' % (e, funcs[e].errors[:1]))
+     for e in errs[:20]:
+         print('  error in %08x at %08x: %s' % e)
++    # instructions translated as deliberate run-time stops (discover.stop_kind), each address once, with the
++    # first function that holds it
++    stops = {}
++    for e in sorted(funcs):
++        for a, kind in funcs[e].stops.items():
++            stops.setdefault(a, (kind, e, funcs[e].insns[a].text))
++    if stops:
++        kinds = {}
++        for a, (kind, e, text) in stops.items():
++            kinds.setdefault(kind, []).append(e)
++        print('run-time stops by design: %s (stops.txt)' % ', '.join(
++            '%d %s in %d functions' % (len(v), 'ud2 traps' if k == 'trap' else k + ' instructions', len(set(v)))
++            for k, v in sorted(kinds.items())))
+     for l in disc.log[:40]:
+         print('  ' + l)
+ 
+@@ -434,6 +447,9 @@
+     with out_file(os.path.join(out, 'rejected.txt')) as fh:
+         for a, why in sorted(disc.rejected.items()):
+             fh.write('%08x %s\n' % (a, why[0] if why else '?'))
++    with out_file(os.path.join(out, 'stops.txt')) as fh:
++        for a, (kind, e, text) in sorted(stops.items()):
++            fh.write('%08x %08x %s: %s\n' % (a, e, kind, text))
+     # every switch discovery read: the jump, its function, the table (or - for a jump into a run of code or a
+     # jump ladder, which have none), the number of entries and how the number was found; work tools check the
+     # numbers against the relocations (a table's entries are relocated words)
+--- a/tests/selftest/cases.s
++++ b/tests/selftest/cases.s
+@@ -1250,3 +1250,12 @@
+         lddqu xmm4, [S + 0x25]
+         movdqu [R + 64], xmm4
+         ret
++# ud2 behind a branch that is always taken (GCC's trap after a path it proved impossible): the function
++# translates without an error and runs; the ud2 itself is a run-time stop (trap_ud2)
++case_ud2_trap:
++        mov ecx, eax
++        or ecx, 1
++        jnz 1f
++        ud2
++1:      lea eax, [ecx + ebx]
++        ret
+--- a/tests/selftest/harness.c
++++ b/tests/selftest/harness.c
+@@ -85,6 +85,7 @@
+ void nonlocal_jump(CPU *c, uint32_t site, uint32_t t) { (void)c; halt(3, "nonlocal jump at %08x to %08x", site, t); }
+ void unsupported(CPU *c, uint32_t site, const char *what) { (void)c; halt(4, "untranslated at %08x: %s", site, what); }
+ void trap_int3(CPU *c, uint32_t site) { (void)c; halt(5, "int3 at %08x", site); }
++void trap_ud2(CPU *c, uint32_t site) { (void)c; halt(5, "ud2 at %08x", site); }
+ void div_fault(CPU *c, uint32_t site) { (void)c; halt(6, "divide fault at %08x", site); }
+ void fell_off(CPU *c, uint32_t site) { (void)c; halt(3, "fell off the end at %08x", site); }
+ void returned_from_noreturn(CPU *c, uint32_t site) { (void)c; halt(3, "noreturn returned at %08x", site); }

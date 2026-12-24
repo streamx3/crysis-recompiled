@@ -1,0 +1,316 @@
+dsound.c: secondary buffers in the formats Windows' DirectSound takes (PCM 8/16/24/32, float 32, 1-8 channels, plain and extensible), folded down to the stereo output (ITU-R BS.775), saturating
+--- a/runtime/win32/dsound.c
++++ b/runtime/win32/dsound.c
+@@ -109,9 +109,14 @@
+     int borrowed;                 /* the program's own memory (voice_new_guest): never freed here */
+ } Pcm;
+ 
++#define MAXCH 8                   /* DirectSound's secondary buffers: 1 to 8 channels */
+ typedef struct Fmt {
+     uint8_t raw[40];              /* WAVEFORMATEX(+extensible part), program layout */
+     uint32_t len, channels, bits, block, rate;
++    int fl;                       /* IEEE float samples (else integer PCM: 8-bit unsigned, 16/24/32-bit signed) */
++    int fast;                     /* 8- or 16-bit integer, 1 or 2 channels: the mixer's own fast paths */
++    uint32_t mask;                /* the speaker of each channel, in order (SPEAKER_* bits; see fold_matrix) */
++    float mxl[MAXCH], mxr[MAXCH]; /* the fold-down to the stereo output: left/right weight of each channel */
+ } Fmt;
+ 
+ typedef struct DS DS;
+@@ -124,6 +129,7 @@
+     Pcm *pcm;                     /* NULL for the primary buffer */
+     Fmt fmt;
+     uint32_t channels, bits, block, rate;   /* copies of fmt's, used by the mixer */
++    int fast;                               /* copy of fmt.fast */
+     uint32_t bytes, frames;
+     uint32_t freq;                /* playback frequency (SetFrequency) */
+     int32_t volume, pan;          /* millibels */
+@@ -153,7 +159,7 @@
+     uint32_t obj;
+     int refs, initialized;
+     uint32_t level, hwnd, speaker;
+-    uint8_t pfmt[18];             /* primary format; Windows' default is 22 kHz 8-bit stereo */
++    uint8_t pfmt[40];             /* primary format; Windows' default is 22 kHz 8-bit stereo */
+     Buf *primary;
+     /* the 3D listener (the primary buffer's IDirectSound3DListener) */
+     uint32_t lobj;
+@@ -350,6 +356,56 @@
+     return 1;
+ }
+ 
++/* One frame of any accepted format, folded down to the stereo output (fmt.mxl / fmt.mxr). Integer samples are
++   scaled to -1..1 (8-bit unsigned around 128; 16/24/32-bit signed, read from the container whatever the valid
++   bits); float samples are clamped to -1..1 (a NaN is silence) so that one wild value cannot reach the
++   interpolation kernel. The sums are not clamped here: mix() saturates the finished output at -1..1. */
++static void decode_frame(const Fmt *f, const uint8_t *p, float *l, float *r)
++{
++    float s[MAXCH], al = 0, ar = 0;
++    uint32_t ch = f->channels;
++    switch (f->fl ? 0 : f->bits) {
++    case 0:
++        for (uint32_t i = 0; i < ch; i++) {
++            float x;
++            memcpy(&x, p + 4 * i, 4);
++            s[i] = x == x ? (x > 1.0f ? 1.0f : x < -1.0f ? -1.0f : x) : 0.0f;
++        }
++        break;
++    case 8:
++        for (uint32_t i = 0; i < ch; i++)
++            s[i] = ((int)p[i] - 128) * (1.0f / 128);
++        break;
++    case 16:
++        for (uint32_t i = 0; i < ch; i++) {
++            int16_t x;
++            memcpy(&x, p + 2 * i, 2);
++            s[i] = x * (1.0f / 32768);
++        }
++        break;
++    case 24:
++        for (uint32_t i = 0; i < ch; i++) {
++            const uint8_t *q = p + 3 * i;
++            int32_t x = (int32_t)((uint32_t)q[0] << 8 | (uint32_t)q[1] << 16 | (uint32_t)q[2] << 24) >> 8;
++            s[i] = (float)x * (1.0f / 8388608);
++        }
++        break;
++    default:            /* 32 */
++        for (uint32_t i = 0; i < ch; i++) {
++            int32_t x;
++            memcpy(&x, p + 4 * i, 4);
++            s[i] = (float)((double)x * (1.0 / 2147483648.0));
++        }
++        break;
++    }
++    for (uint32_t i = 0; i < ch; i++) {
++        al += f->mxl[i] * s[i];
++        ar += f->mxr[i] * s[i];
++    }
++    *l = al;
++    *r = ar;
++}
++
+ static inline void frame_at(const Buf *b, const uint8_t *base, int64_t j, int use_hist, float *l, float *r)
+ {
+     if ((uint64_t)j >= b->frames) {
+@@ -364,6 +420,10 @@
+     if (use_hist && hist_get(b, j, l, r))
+         return;
+     const uint8_t *p = base + (size_t)j * b->block;
++    if (!b->fast) {
++        decode_frame(&b->fmt, p, l, r);
++        return;
++    }
+     if (b->bits == 16) {
+         int16_t s;
+         memcpy(&s, p, 2);
+@@ -379,7 +439,7 @@
+ 
+ static void gather(const Buf *b, const uint8_t *base, int64_t j0, int n, int use_hist, float *l, float *r)
+ {
+-    if (use_hist || j0 < 0 || j0 + n > (int64_t)b->frames) {
++    if (use_hist || !b->fast || j0 < 0 || j0 + n > (int64_t)b->frames) {
+         for (int k = 0; k < n; k++)
+             frame_at(b, base, j0 + k, use_hist, &l[k], &r[k]);
+         return;
+@@ -473,7 +533,7 @@
+     }
+     int n = 2 * half;
+     int64_t j0 = ip - (half - 1);
+-    if (step <= ONE && !use_hist && j0 >= 0 && j0 + KTAPS <= (int64_t)b->frames) {
++    if (step <= ONE && !use_hist && b->fast && j0 >= 0 && j0 + KTAPS <= (int64_t)b->frames) {
+         interp_poly(b, base + (size_t)j0 * b->block, frac, ol, orr);
+         return;
+     }
+@@ -504,7 +564,7 @@
+     float al = 0, ar = 0;
+     for (int k = 0; k < n; k++)
+         al += c[k] * l[k];
+-    if (b->channels == 2)
++    if (b->channels != 1)               /* (mono: both sides are the one channel) */
+         for (int k = 0; k < n; k++)
+             ar += c[k] * r[k];
+     else
+@@ -1054,25 +1114,96 @@
+ static uint32_t rd16(const uint8_t *p) { return (uint32_t)(p[0] | p[1] << 8); }
+ static uint32_t rd32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+ 
+-/* Reads a WAVEFORMATEX (p: program memory or a host copy); DS_OK if it is PCM we can play. */
++/* Speaker positions (ksmedia.h SPEAKER_*) and the fold-down of a buffer's channels to the stereo output, as
++   Windows' software mixer folds a multichannel buffer down to a stereo speaker setup. Windows' exact
++   coefficients are NOT established here (no Windows to measure); this is ITU-R BS.775's stereo fold-down
++   (L = FL + 0.7071 C + 0.7071 Ls, R likewise, LFE left out), extended to the other positions:
++     front left/right and front left/right of centre: 1 to their side;
++     centre (front, top, top front): 0.7071 to both;
++     back, side and top left/right: 0.7071 to their side;
++     back centre and top back centre: 0.5 to both (a centred surround: 0.7071 x 0.7071);
++     LFE: left out.
++   A mono buffer plays on both sides at full level whatever its mask (DirectSound's mono buffer: its pan moves
++   it). Channels beyond the mask's set bits have no speaker and are not heard (WAVEFORMATEXTENSIBLE's rule);
++   mask bits beyond the channel count are unused. A WAVEFORMATEX (or a mask of 0) gets the default layout of
++   its channel count (DEFAULT_MASK: 2 FL FR; 3 + FC; 4 FL FR BL BR; 5 FL FR FC BL BR; 6 5.1 with BL BR;
++   7 + BC; 8 7.1 with SL SR; the 3, 4, 5 and 7-channel ones are this file's choice). The output is clamped
++   at -1..1 after mixing (mix()), so full-scale input in every channel saturates and never wraps. */
++#define K3DB 0.70710678f
++static const uint32_t DEFAULT_MASK[MAXCH + 1] = {0, 0x4, 0x3, 0x7, 0x33, 0x37, 0x3f, 0x13f, 0x63f};
++static void speaker_weights(uint32_t bit, float *wl, float *wr)
++{
++    switch (bit) {
++    case 0x1: case 0x40: *wl = 1; *wr = 0; break;                       /* FL, FLC */
++    case 0x2: case 0x80: *wl = 0; *wr = 1; break;                       /* FR, FRC */
++    case 0x4: case 0x800: case 0x2000: *wl = *wr = K3DB; break;          /* FC, TC, TFC */
++    case 0x8: *wl = *wr = 0; break;                                     /* LFE */
++    case 0x10: case 0x200: case 0x1000: case 0x8000: *wl = K3DB; *wr = 0; break;   /* BL, SL, TFL, TBL */
++    case 0x20: case 0x400: case 0x4000: case 0x20000: *wl = 0; *wr = K3DB; break;  /* BR, SR, TFR, TBR */
++    case 0x100: case 0x10000: *wl = *wr = 0.5f; break;                  /* BC, TBC */
++    default: *wl = *wr = 0; break;                                      /* (no such speaker) */
++    }
++}
++
++static void fold_matrix(Fmt *f)
++{
++    memset(f->mxl, 0, sizeof f->mxl);
++    memset(f->mxr, 0, sizeof f->mxr);
++    if (f->channels == 1) {
++        f->mxl[0] = f->mxr[0] = 1;
++        return;
++    }
++    uint32_t m = f->mask & 0x3ffffu, i = 0;
++    for (uint32_t bit = 1; bit <= 0x20000u && i < f->channels; bit <<= 1)
++        if (m & bit) {
++            speaker_weights(bit, &f->mxl[i], &f->mxr[i]);
++            i++;
++        }
++}
++
++#define WAVE_FORMAT_PCM 1
++#define WAVE_FORMAT_IEEE_FLOAT 3
++#define WAVE_FORMAT_EXTENSIBLE 0xfffe
++static const uint8_t ksdataformat_float[16] = {3, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71};
++
++/* Reads a WAVEFORMATEX or WAVEFORMATEXTENSIBLE (p: program memory or a host copy); DS_OK if it is a format
++   Windows' DirectSound takes for a buffer: integer PCM of 8, 16, 24 or 32 bits or IEEE float of 32 bits, 1 to 8
++   channels, 100 Hz to 200 kHz, plain (tags 1 and 3) or extensible (sub-format PCM or IEEE float, cbSize at
++   least 22, valid bits not above the container's). Refusals, as Windows' DirectSound refuses them (which error
++   for which case is this file's reading of DirectSound's documentation and Wine's, NOT measured on Windows):
++   a broken description (no channels, a block align that is not channels x bits / 8, an extensible part too
++   short, more valid bits than the container) DSERR_INVALIDPARAM; a well-formed format the mixer has no
++   conversion for (other tags or sub-formats, other bit depths, float of other than 32 bits, more than 8
++   channels) DSERR_BADFORMAT. nAvgBytesPerSec is not checked (DirectSound computes it). */
+ static uint32_t parse_format(const uint8_t *p, Fmt *f)
+ {
+     uint32_t tag = rd16(p), ch = rd16(p + 2), rate = rd32(p + 4), align = rd16(p + 12);
+-    uint32_t bits = rd16(p + 14), len = 18;
+-    if (tag == 0xfffe) {
+-        if (rd16(p + 16) < 22 || memcmp(p + 24, ksdataformat_pcm, 16))
++    uint32_t bits = rd16(p + 14), len = 18, mask = 0, fl = 0;
++    if (tag == WAVE_FORMAT_EXTENSIBLE) {
++        if (rd16(p + 16) < 22)
++            return DSERR_INVALIDPARAM;
++        uint32_t valid = rd16(p + 18);
++        if (valid > bits)
++            return DSERR_INVALIDPARAM;
++        if (!memcmp(p + 24, ksdataformat_float, 16))
++            fl = 1;
++        else if (memcmp(p + 24, ksdataformat_pcm, 16))
+             return DSERR_BADFORMAT;
++        mask = rd32(p + 20);
+         len = 40;
+-    } else if (tag != 1) {
++    } else if (tag == WAVE_FORMAT_IEEE_FLOAT) {
++        fl = 1;
++    } else if (tag != WAVE_FORMAT_PCM) {
+         return DSERR_BADFORMAT;
+     }
+-    if ((bits != 8 && bits != 16) || ch < 1 || ch > 2)
++    if (ch < 1)
++        return DSERR_INVALIDPARAM;
++    if (ch > MAXCH || (fl ? bits != 32 : (bits != 8 && bits != 16 && bits != 24 && bits != 32)))
+         return DSERR_BADFORMAT;
++    if (align != ch * bits / 8)
++        return DSERR_INVALIDPARAM;
+     if (rate < FREQ_MIN || rate > FREQ_MAX)
+         return DSERR_INVALIDPARAM;
+-    if (align != ch * bits / 8)
+-        LOG(LOG_ALWAYS, "dsound: format block align %u for %u ch %u-bit; using %u", align, ch, bits,
+-            ch * bits / 8);
+     memset(f, 0, sizeof *f);
+     memcpy(f->raw, p, len);
+     if (len == 18)
+@@ -1082,15 +1213,34 @@
+     f->bits = bits;
+     f->block = ch * bits / 8;
+     f->rate = rate;
++    f->fl = (int)fl;
++    f->fast = !fl && (bits == 8 || bits == 16) && ch <= 2;
++    f->mask = mask & 0x3ffffu ? mask : DEFAULT_MASK[ch];
++    fold_matrix(f);
+     return DS_OK;
+ }
+ 
++static const char *fmt_note(const Fmt *f, char *s, size_t n)
++{
++    if (f->channels <= 2 && !f->fl && f->len == 18)
++        return "";
++    int k = snprintf(s, n, " [%s %u-bit, mask %x, fold-down L", f->fl ? "float" : "PCM", f->bits, f->mask);
++    for (uint32_t i = 0; i < f->channels && k < (int)n; i++)
++        k += snprintf(s + k, n - k, "%s%.3f", i ? " " : "(", f->mxl[i]);
++    k += snprintf(s + k, n - k, ") R");
++    for (uint32_t i = 0; i < f->channels && k < (int)n; i++)
++        k += snprintf(s + k, n - k, "%s%.3f", i ? " " : "(", f->mxr[i]);
++    snprintf(s + k, n - k, ")]");
++    return s;
++}
++
+ static void apply_format(Buf *b, const Fmt *f)
+ {
+     b->fmt = *f;
+     b->channels = f->channels;
+     b->bits = f->bits;
+     b->block = f->block;
++    b->fast = f->fast;
+     b->rate = b->freq = f->rate;
+ }
+ 
+@@ -1110,7 +1260,7 @@
+     d->refs = 1;
+     d->initialized = initialized;
+     d->speaker = DSSPEAKER_STEREO_WIDE;
+-    memcpy(d->pfmt, default_primary, sizeof d->pfmt);
++    memcpy(d->pfmt, default_primary, sizeof default_primary);   /* (the rest stays 0: calloc) */
+     d->lis = (struct Lis){{0, 0, 0}, {0, 0, 0}, {0, 0, 1}, {0, 1, 0}, 1.0f, 1.0f, 1.0f};
+     d->lpend = d->lis;
+     d->obj = com_new(&ds_cls, d);
+@@ -1251,8 +1401,10 @@
+         memset(gptr(b->pcm->mem), 0x80, bytes);
+     update_gains(b);
+     W32(pp, b->obj);
+-    LOG(LOG_SOUND, "IDirectSound::CreateSoundBuffer(%u bytes, %s, %s) -> %s %08x (memory %08x) (from %08x)",
+-        bytes, wfx_str(wfx, w, sizeof w), caps_str(flags, f, sizeof f), BUFNAME(b), b->obj, b->pcm->mem, RETADDR);
++    char nb[200];
++    LOG(LOG_SOUND, "IDirectSound::CreateSoundBuffer(%u bytes, %s, %s) -> %s %08x (memory %08x) (from %08x)%s",
++        bytes, wfx_str(wfx, w, sizeof w), caps_str(flags, f, sizeof f), BUFNAME(b), b->obj, b->pcm->mem, RETADDR,
++        fmt_note(&fm, nb, sizeof nb));
+     return DS_OK;
+ }
+ 
+@@ -1661,15 +1813,15 @@
+             wfx_str(wfx, w, sizeof w), hr);
+         return hr;
+     }
+-    fm.raw[0] = 1;                 /* the primary keeps a plain WAVEFORMATEX */
+-    fm.raw[1] = 0;
+-    fm.raw[16] = fm.raw[17] = 0;
+-    fm.len = 18;
++    /* the primary keeps the format as given (GetFormat returns it, extensible or not) */
+     apply_format(b, &fm);
+     primary_layout(b);
+-    memcpy(b->ds->pfmt, fm.raw, 18);
+-    /* the device keeps mixing at its own rate, as on current Windows */
+-    LOG(LOG_SOUND, "IDirectSoundBuffer::SetFormat(%s, %s)", BUFNAME(b), wfx_str(wfx, w, sizeof w));
++    memset(b->ds->pfmt, 0, sizeof b->ds->pfmt);
++    memcpy(b->ds->pfmt, fm.raw, fm.len);
++    /* the device keeps mixing at its own rate and in stereo, as on current Windows */
++    char nb[200];
++    LOG(LOG_SOUND, "IDirectSoundBuffer::SetFormat(%s, %s)%s", BUFNAME(b), wfx_str(wfx, w, sizeof w),
++        fmt_note(&fm, nb, sizeof nb));
+     return DS_OK;
+ }
+ 

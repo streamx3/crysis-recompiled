@@ -1,0 +1,32 @@
+runtime: the ExitProcess log line names its caller and the next code addresses up the stack (who ends the process: exit() or the game itself)
+--- a/runtime/win32/kernel32.c
++++ b/runtime/win32/kernel32.c
+@@ -297,6 +297,28 @@
+ API(KERNEL32, ExitProcess, 1)
+ {
+     extern void process_exit_detach(CPU *c, int code) __attribute__((noreturn));
++    {
++        /* who ends the process (port/client/exitfix: exit() or ExitProcess itself): the return address, and the
++           next stack words that point into a translated module's code (a likely chain of callers, not a proven one) */
++        char more[160];
++        int n = 0, k = 0;
++        more[0] = 0;
++        for (uint32_t sp = c->esp + 4; sp < c->esp + 4 + 4 * 64 && k < 4; sp += 4) {
++            uint32_t v = R32(sp);
++            const ModuleEntry *m = module_at(v);
++            if (m && v != m->base) {
++                for (int t = 0; t < m->ntext; t++)
++                    if (v >= m->text[t][0] && v < m->text[t][1]) {
++                        n += snprintf(more + n, sizeof more - (size_t)n, " %08x(%s)", v, m->name);
++                        k++;
++                        break;
++                    }
++            }
++        }
++        const ModuleEntry *rm = module_at(R32(c->esp));
++        LOG(LOG_ALWAYS, "ExitProcess(%d) from %08x (%s); code addresses further up the stack:%s", (int)ARG(0), R32(c->esp),
++            rm ? rm->name : "?", n ? more : " none");
++    }
+     process_exit_detach(c, (int)ARG(0));    /* (DLL_PROCESS_DETACH first, as Windows: main.c) */
+ }
+ 

@@ -1,0 +1,12 @@
+Docs: BUILD-CONFIG.md says that CODE_SECTION_POINTERS may be a list of module names (d3dx-0005) and that case labels are not taken for functions (d3dx-0002).
+--- a/docs/BUILD-CONFIG.md
++++ b/docs/BUILD-CONFIG.md
+@@ -28,7 +28,7 @@
+ | `NORETURN_EXPORTS` | `[(file, name), ...]` | Functions another translated module exports that never return. |
+ | `NORETURN_ADDRS` | `[addr, ...]` | The program's own functions that never return (a statically linked `exit`, an error handler). |
+ | `INT3_CONTINUE` | `[addr, ...]` | `int3` instructions the program carries on after (debug asserts): translated as no-ops. |
+-| `CODE_SECTION_POINTERS` | `True` | Also take code pointers a code section holds in its own data (relocated words no instruction holds and no switch table lists): Microsoft's runtime DLLs (MSVCR90) keep vtables and initializer tables in `.text`. Off by default; discovery reruns until nothing new. |
++| `CODE_SECTION_POINTERS` | `True` or `['d3dx9_34.dll']` | Also take code pointers a code section holds in its own data (relocated words no instruction holds and no switch table lists): Microsoft's runtime DLLs (MSVCR90, d3dx9_34) keep vtables and initializer tables in `.text`. `True`: every module; a list of module file names (any case): those modules only, the others are searched as without the setting; an unknown name stops the translation. Switch cases found through a table in a code section are not taken for functions. Off by default; discovery reruns until nothing new. |
+ | `IMPORT_ALIASES` | `{'msvcrt.dll': 'msvcr90.dll'}` or `{('d3dx9_43.dll', 'msvcrt.dll'): 'msvcr90.dll'}` | A module's imports from one DLL linked to another translated module's exports instead (every name must exist there; data imports' layouts are the port's to check). |
+ | `CODE_PATCHES` | `{addr: ('original hex', 'new hex')}` | Bytes changed before translation. The original bytes are checked, so a patch never lands on another build. |
+ 

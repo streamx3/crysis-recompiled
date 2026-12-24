@@ -1,0 +1,129 @@
+ClipCursor confines the host pointer to the window's part that shows the rectangle (SDL window mouse rect); it did nothing.
+--- a/runtime/win32/user32.c
++++ b/runtime/win32/user32.c
+@@ -1145,6 +1145,17 @@
+ }
+ 
+ void host_mouse_where(int *x, int *y) { *x = cursor_x; *y = cursor_y; }
++
++/* (port/client/input) the screen position of the input window's client area (ClipCursor's rectangle
++   is in screen coordinates, the host window shows the client area) */
++void host_client_origin(int *x, int *y)
++{
++    int32_t ox = 0, oy = 0;
++    Win *w = win_of(input_hwnd());
++    if (w) client_origin(w, &ox, &oy);
++    *x = ox;
++    *y = oy;
++}
+ API(USER32, GetCursorPos, 1) { W32(ARG(0), (uint32_t)cursor_x); W32(ARG(0) + 4, (uint32_t)cursor_y); return 1; }
+ API(USER32, SetCursorPos, 2) { LOG(LOG_WIN, "SetCursorPos(%d, %d)", (int)ARG(0), (int)ARG(1)); cursor_x = (int32_t)ARG(0); cursor_y = (int32_t)ARG(1); return 1; }
+ 
+--- a/runtime/win32/user32x.c
++++ b/runtime/win32/user32x.c
+@@ -345,11 +345,33 @@
+     return (uint32_t)cursor_count;
+ }
+ /* GetCursorPos / SetCursorPos: user32.c (the cursor the runtime keeps) */
+-API(USER32, ClipCursor, 1) { return 1; }                   /* SIMPLIFIED: nothing is clipped */
+-API(USER32, GetClipCursor, 1)                               /* (never clipped: the desktop) */
++/* (port/client/input) ClipCursor: the host pointer is confined to the part of the host window that
++   shows the rectangle (win.c host_clip_cursor: SDL's window mouse rectangle, a pointer confinement on
++   Wayland); NULL frees it. GetClipCursor answers the rectangle set (the screen when none).
++   SIMPLIFIED: the pointer can only be held inside the host window: a rectangle reaching outside the
++   game's client area confines it to the window's picture, not to that part of the desktop. */
++static int clip_on;
++static int32_t clip_r[4];
++API(USER32, ClipCursor, 1)
++{
++    extern void host_clip_cursor(int on, int l, int t, int r, int b);
++    if (ARG(0)) {
++        for (int i = 0; i < 4; i++) clip_r[i] = (int32_t)R32(ARG(0) + 4 * i);
++        clip_on = 1;
++        LOG(LOG_WIN, "ClipCursor(%d,%d %d,%d)", clip_r[0], clip_r[1], clip_r[2], clip_r[3]);
++        host_clip_cursor(1, clip_r[0], clip_r[1], clip_r[2], clip_r[3]);
++    } else {
++        clip_on = 0;
++        LOG(LOG_WIN, "ClipCursor(NULL)");
++        host_clip_cursor(0, 0, 0, 0, 0);
++    }
++    return 1;
++}
++API(USER32, GetClipCursor, 1)
+ {
+     int w, h;
+     program_screen_size(&w, &h);
++    if (clip_on) { for (int i = 0; i < 4; i++) W32(ARG(0) + 4 * i, (uint32_t)clip_r[i]); return 1; }
+     W32(ARG(0), 0); W32(ARG(0) + 4, 0); W32(ARG(0) + 8, w); W32(ARG(0) + 12, h);
+     return 1;
+ }
+--- a/runtime/win32/win.c
++++ b/runtime/win32/win.c
+@@ -821,12 +821,67 @@
+     return ((uint32_t)(int)gy << 16) | ((uint32_t)(int)gx & 0xffff);
+ }
+ 
++/* (port/client/input) ClipCursor (user32x.c): the pointer confined to the window's part that shows the
++   rectangle (screen coordinates of the game's: the input window's client origin subtracted gives its
++   client pixels, port_game_to_window gives window pixels, then points), with SDL_SetWindowMouseRect; off:
++   no rectangle. SDL's window calls belong to SDL's thread: from another the request waits for host_pump. */
++__attribute__((weak)) int port_game_to_window(float gx, float gy, float *wx, float *wy)
++{
++    *wx = gx;
++    *wy = gy;
++    return 1;
++}
++static int clip_pending, clip_want, clip_rect[4];
++static pthread_mutex_t clip_lock = PTHREAD_MUTEX_INITIALIZER;
++static void clip_apply(void)
++{
++    pthread_mutex_lock(&clip_lock);
++    int on = clip_want, r[4] = {clip_rect[0], clip_rect[1], clip_rect[2], clip_rect[3]};
++    clip_pending = 0;
++    pthread_mutex_unlock(&clip_lock);
++    if (!window) return;
++    if (!on) {
++        SDL_SetWindowMouseRect(window, NULL);
++        LOG(LOG_WIN, "pointer: free");
++        return;
++    }
++    extern void host_client_origin(int *x, int *y);
++    int ox, oy, ww = 0, wh = 0;
++    host_client_origin(&ox, &oy);
++    float x0, y0, x1, y1, d = window_density();
++    port_game_to_window((float)(r[0] - ox), (float)(r[1] - oy), &x0, &y0);
++    port_game_to_window((float)(r[2] - ox), (float)(r[3] - oy), &x1, &y1);
++    SDL_GetWindowSize(window, &ww, &wh);
++    SDL_Rect sr;
++    sr.x = (int)lroundf(x0 / d); sr.y = (int)lroundf(y0 / d);
++    int xe = (int)lroundf(x1 / d), ye = (int)lroundf(y1 / d);
++    if (sr.x < 0) sr.x = 0;
++    if (sr.y < 0) sr.y = 0;
++    if (xe > ww) xe = ww;
++    if (ye > wh) ye = wh;
++    sr.w = xe - sr.x; sr.h = ye - sr.y;
++    if (sr.w <= 0 || sr.h <= 0) { sr.x = 0; sr.y = 0; sr.w = ww; sr.h = wh; }
++    int ok = SDL_SetWindowMouseRect(window, &sr);
++    LOG(LOG_WIN, "pointer: confined to %d,%d %dx%d of the window (%dx%d points)%s%s", sr.x, sr.y, sr.w, sr.h, ww, wh,
++        ok ? "" : ": ", ok ? "" : SDL_GetError());
++}
++void host_clip_cursor(int on, int l, int t, int r, int b)
++{
++    if (!sdl_ok) return;
++    pthread_mutex_lock(&clip_lock);
++    clip_want = on; clip_rect[0] = l; clip_rect[1] = t; clip_rect[2] = r; clip_rect[3] = b;
++    clip_pending = 1;
++    pthread_mutex_unlock(&clip_lock);
++    if (pthread_equal(pthread_self(), sdl_thread)) clip_apply();
++}
++
+ void host_pump(void)
+ {
+     if (!sdl_ok || !pthread_equal(pthread_self(), sdl_thread))
+         return;
+     int fsp = __atomic_exchange_n(&fs_pending, -1, __ATOMIC_ACQ_REL);
+     if (fsp >= 0) fullscreen_apply(fsp);
++    if (__atomic_load_n(&clip_pending, __ATOMIC_ACQUIRE)) clip_apply();
+     if (window)
+         SDL_SetWindowRelativeMouseMode(window, input_mouse_captured() != 0);
+     SDL_Event e;

@@ -1,0 +1,45 @@
+# g03: control, quick save at once, fall into the water, look measurements in the water, swim forward, quick load.
+until_log 900 loading time
+wait 198
+shot g03-%n-control
+key F5 200
+wait 4
+shot g03-%n-after-f5
+loop 8
+wait 5
+shot g03-%n-fall
+endloop
+# in the water (g02: about +45 s after control)
+look 0 -150 10 15
+wait 2
+shot g03-%n-water-a
+look 500 0 10 15
+wait 2
+shot g03-%n-water-b
+look 0 100 10 15
+wait 2
+shot g03-%n-water-c
+look -500 -100 10 15
+wait 2
+shot g03-%n-water-d
+press W
+loop 12
+wait 5
+shot g03-%n-swim
+endloop
+release W
+press Shift
+press W
+loop 6
+wait 5
+shot g03-%n-swim-sprint
+endloop
+release W
+release Shift
+wait 2
+shot g03-%n-before-f9
+key F9 200
+wait 15
+shot g03-%n-after-f9
+wait 10
+shot g03-%n-after-f9-b

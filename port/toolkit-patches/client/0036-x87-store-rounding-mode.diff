@@ -1,0 +1,103 @@
+Translator and CPU core: fst/fstp to a float or double rounds by the x87 control word also when the stored value is only a widened double or integer (the C cast became an SSE conversion rounding by MXCSR); the x87 store is used when the two rounding modes differ (d3dx9_34.dll under truncation: 0.1 stored as 0x3dcccccd, the CPU stores 0x3dcccccc); self-test case_x87_rounding_store.
+diff -ruN '--exclude=__pycache__' runtime/cpu/cpu.h ../toolkit/runtime/cpu/cpu.h
+--- a/runtime/cpu/cpu.h
++++ b/runtime/cpu/cpu.h
+@@ -173,6 +173,20 @@
+     return v;
+ }
+ 
++/* FST / FSTP to a float or a double: the x87's own store rounds by the x87 control word. As a C cast,
++   a value that is only a widened double or integer ((float)(f80)(double)x: fld qword, fstp dword;
++   (float)(f80)(int32_t)i: fild, fstp dword; (double)(f80)(int64_t)q) is one SSE conversion to the
++   compiler, and that rounds by MXCSR. The two are the same number while the x87's and MXCSR's
++   rounding modes agree (the normal state: both nearest), so the cast stays for that case and the
++   x87 store is used when they differ [Microsoft's d3dx9_34.dll under truncation: its assembler and
++   compiler store 0.1 as 0x3dcccccc on the CPU, the translation stored 0x3dcccccd; self-test
++   case_x87_rounding_store]. Arithmetic is not concerned: X87() keeps it on the x87. */
++static inline float fpu_store32(f80 v) { float r; __asm__("fstps %0" : "=m"(r) : "t"(v) : "st"); return r; }
++static inline double fpu_store64(f80 v) { double r; __asm__("fstpl %0" : "=m"(r) : "t"(v) : "st"); return r; }
++#define FRC_SPLIT (__builtin_expect((((uint32_t)c->fcw >> 10) ^ (c->mxcsr >> 13)) & 3u, 0))
++#define F32RC(v) (FRC_SPLIT ? fpu_store32(v) : (float)(v))
++#define F64RC(v) (FRC_SPLIT ? fpu_store64(v) : (double)(v))
++
+ static inline void fpu_com(CPU *c, f80 a, f80 b)
+ {
+     uint16_t cc;
+diff -ruN '--exclude=__pycache__' translator/codegen.py ../toolkit/translator/codegen.py
+--- a/translator/codegen.py
++++ b/translator/codegen.py
+@@ -1838,8 +1838,8 @@
+                 return False
+             if op == 0xd9:
+                 if reg == 0: E('FPUSH(%s);' % step('(f80)RF32(%s)' % ea)); return False
+-                if reg == 2: E('WF32T(0x%x, %s, (float)ST(0));' % (i.addr, ea)); return False
+-                if reg == 3: E('WF32T(0x%x, %s, (float)ST(0)); FPOP();' % (i.addr, ea)); return False
++                if reg == 2: E('WF32T(0x%x, %s, F32RC(ST(0)));' % (i.addr, ea)); return False
++                if reg == 3: E('WF32T(0x%x, %s, F32RC(ST(0))); FPOP();' % (i.addr, ea)); return False
+                 if reg == 4: E('fpu_ldenv(c, %s);' % ea); return False
+                 if reg == 5: E('fpu_setcw(c, R16(%s));' % ea); return False
+                 if reg == 6: E('fpu_stenv(c, %s);' % ea); return False
+@@ -1854,8 +1854,8 @@
+             if op == 0xdd:
+                 if reg == 0: E('FPUSH(%s);' % step('(f80)RF64(%s)' % ea)); return False
+                 if reg == 1: E('W64(%s, (uint64_t)fpu_ftol(ST(0))); FPOP();' % ea); return False   # fisttp m64 (SSE3)
+-                if reg == 2: E('WF64T(0x%x, %s, (double)ST(0));' % (i.addr, ea)); return False
+-                if reg == 3: E('WF64T(0x%x, %s, (double)ST(0)); FPOP();' % (i.addr, ea)); return False
++                if reg == 2: E('WF64T(0x%x, %s, F64RC(ST(0)));' % (i.addr, ea)); return False
++                if reg == 3: E('WF64T(0x%x, %s, F64RC(ST(0))); FPOP();' % (i.addr, ea)); return False
+                 if reg == 4: E('fpu_rstor(c, %s);' % ea); return False
+                 if reg == 6: E('fpu_save(c, %s);' % ea); return False
+                 if reg == 7: E('W16(%s, fpu_sw(c));' % ea); return False
+diff -ruN '--exclude=__pycache__' tests/selftest/cases.s ../toolkit/tests/selftest/cases.s
+--- a/tests/selftest/cases.s
++++ b/tests/selftest/cases.s
+@@ -566,6 +566,49 @@
+         fldcw [esp]
+         add esp, 4
+         ret
++# stores to float and double under a rounding mode other than nearest: fst/fstp round by the x87 control
++# word. A load widened from a double or an integer and stored again is one conversion in C, which the
++# compiler does in SSE, where MXCSR's rounding mode (still nearest) decides: Microsoft's d3dx9_34.dll under
++# truncation gave 0.1 as 0x3dcccccd where the CPU gives 0x3dcccccc
++case_x87_rounding_store:
++        sub esp, 4
++        fnstcw [esp]
++        mov ax, [esp]
++        or ax, 0x0c00                   # truncate
++        mov [esp + 2], ax
++        fldcw [esp + 2]
++        fld qword ptr [S + 0x100]
++        fstp dword ptr [R + 0]
++        fild dword ptr [S + 0x00]
++        fstp dword ptr [R + 4]
++        fild qword ptr [S + 0x10]
++        fstp qword ptr [R + 8]
++        fld qword ptr [S + 0x108]
++        fst dword ptr [R + 16]
++        fstp st(0)
++        and ax, 0xf3ff
++        or ax, 0x0400                   # round down
++        mov [esp + 2], ax
++        fldcw [esp + 2]
++        fld qword ptr [S + 0x110]
++        fstp dword ptr [R + 20]
++        fild dword ptr [S + 0x04]
++        fstp dword ptr [R + 24]
++        fild qword ptr [S + 0x18]
++        fstp qword ptr [R + 28]
++        and ax, 0xf3ff
++        or ax, 0x0800                   # round up
++        mov [esp + 2], ax
++        fldcw [esp + 2]
++        fld qword ptr [S + 0x118]
++        fstp dword ptr [R + 36]
++        fild dword ptr [S + 0x08]
++        fstp dword ptr [R + 40]
++        fild qword ptr [S + 0x20]
++        fstp qword ptr [R + 44]
++        fldcw [esp]
++        add esp, 4
++        ret
+ case_x87_consts:
+         fldpi
+         fld1

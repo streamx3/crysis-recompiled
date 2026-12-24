@@ -1,0 +1,81 @@
+pointer (port/client/gameplay gp01, re-cut by port/client/merged2 over textpad's t07): relative mouse mode also while a NON-exclusive DirectInput mouse is acquired with the cursor hidden in the active window; gp01's ShowCursor record now sits in t07's host_cursor_visible
+
+--- a/runtime/win32/dinput.c
++++ b/runtime/win32/dinput.c
+@@ -796,6 +796,20 @@
+     return r;
+ }
+ 
++/* (port/client/gameplay) nonzero while the game holds a DirectInput mouse acquired, exclusive or not: its relative
++   axes are then the device's own counts, which on Windows go on at the edge of the screen and of a ClipCursor
++   rectangle (only the cursor stops there) */
++int input_mouse_acquired(void)
++{
++    int r = 0;
++    pthread_mutex_lock(&in_lock);
++    for (Device *d = devices; d; d = d->next)
++        if (d->kind == DEV_MOUSE && d->acquired)
++            r = 1;
++    pthread_mutex_unlock(&in_lock);
++    return r;
++}
++
+ static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+ 
+ static void joy_reset(JoySlot *j)
+--- a/runtime/win32/port_defaults.c
++++ b/runtime/win32/port_defaults.c
+@@ -12,6 +12,7 @@
+ __attribute__((weak)) void input_mouse_button(int button, int down) { (void)button; (void)down; }
+ __attribute__((weak)) void input_mouse_wheel(int delta) { (void)delta; }
+ __attribute__((weak)) int input_mouse_captured(void) { return 0; }
++__attribute__((weak)) int input_mouse_acquired(void) { return 0; }
+ __attribute__((weak)) void input_set_rumble_handler(InputRumbleFn fn) { (void)fn; }
+ __attribute__((weak)) void input_frame(unsigned long frame) { (void)frame; }
+ __attribute__((weak)) void (*input_script_key_hook)(int dik, int down);
+--- a/runtime/win32/win.c
++++ b/runtime/win32/win.c
+@@ -816,8 +816,13 @@
+     pthread_mutex_unlock(&hcur_lock);
+     if (!same) cursor_request();
+ }
++static int cursor_shown = 1;         /* (port/client/gameplay) as the game's ShowCursor count last left it */
+ void host_cursor_visible(int visible)
+ {
++    /* (port/client/merged2) gp01's record of the ShowCursor counter, read by host_pump for relative mouse mode;
++       kept apart from textpad's cur_shown (the pointer's own state, under hcur_lock) so the pump reads it without
++       the lock; both follow the same counter (user32x.c ShowCursor: cursor_count >= 0) */
++    __atomic_store_n(&cursor_shown, visible != 0, __ATOMIC_RELAXED);
+     pthread_mutex_lock(&hcur_lock);
+     cur_shown = visible != 0;
+     pthread_mutex_unlock(&hcur_lock);
+@@ -1001,8 +1006,27 @@
+             }
+         }
+     }
+-    if (window)
+-        SDL_SetWindowRelativeMouseMode(window, input_mouse_captured() != 0);
++    /* (port/client/gameplay) relative mouse mode (the pointer held, motion unbounded) while the game holds the
++       DirectInput mouse EXCLUSIVE, and also while it holds it NON-EXCLUSIVE with its cursor hidden in the active
++       window: Crysis in a level does the latter (mouse::SetCooperativeLevel(NONEXCLUSIVE FOREGROUND), ShowCursor
++       count -1, ClipCursor to the client area). On Windows the device's counts then go on past the clip edge while
++       the hidden cursor stops; a host pointer outside relative mode stops at the window edge and its motion with it.
++       When the game shows its cursor again (menus) or loses the focus, the pointer is free. */
++    if (window) {
++        extern int input_mouse_acquired(void);
++        extern int input_has_focus(void);
++        static int rel_was = -1;
++        int cap = input_mouse_captured() != 0;
++        int shown = __atomic_load_n(&cursor_shown, __ATOMIC_RELAXED);
++        int acq = input_mouse_acquired() != 0, foc = input_has_focus() != 0;
++        int rel = cap || (acq && !shown && foc);
++        SDL_SetWindowRelativeMouseMode(window, rel);
++        if (rel != rel_was)
++            LOG(LOG_WIN, "pointer: relative mouse mode %s (DirectInput mouse %s%s, cursor %s, window %s)", rel ? "on" : "off",
++                acq ? "acquired" : "not acquired", cap ? " exclusive" : "", shown ? "shown" : "hidden",
++                foc ? "active" : "inactive");
++        rel_was = rel;
++    }
+     SDL_Event e;
+     while (SDL_PollEvent(&e)) {
+         /* test runs take only their scripted input: the desktop's (keys, mouse, focus, a real

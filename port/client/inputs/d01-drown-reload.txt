@@ -1,0 +1,16 @@
+# d01 (merged2): reproduce the in-level FATAL seen in g08 (and in the gameplay track's g02 and g04): island from the
+# command line, the intro skipped by the game's own skip_cutscene (Space, as g08/g09), then no input at all: the player
+# falls into the sea and drowns; the game then reloads the last save by itself ("Loading last save game in N seconds").
+until_log 900 island loading time
+wait 10
+key Return 150
+wait 5
+loop 4
+key Space 150
+wait 5
+endloop
+shot d01-%n-after-skip
+loop 20
+wait 10
+shot d01-%n-idle
+endloop

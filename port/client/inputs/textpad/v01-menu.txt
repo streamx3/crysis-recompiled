@@ -1,0 +1,8 @@
+# textpad v01 companion: pictures before and while the virtual pad is plugged in
+until_frames 400
+wait 3
+shot 00-menu-no-pad
+wait 20
+shot 01-menu-pad-plugged
+wait 8
+shot 02-menu-after-pad-buttons

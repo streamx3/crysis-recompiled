@@ -1,0 +1,34 @@
+TranslateMessage reads Shift as of the key messages taken, not the keyboard now: typed '_' became '-' when a key's events came within one frame.
+--- a/runtime/win32/user32.c
++++ b/runtime/win32/user32.c
+@@ -1017,6 +1017,7 @@
+ static pthread_mutex_t qlock = PTHREAD_MUTEX_INITIALIZER;
+ /* one queue for all threads, each message marked with the thread whose queue it is in (the
+    window's creator; PostThreadMessage's target): every thread sees only its own */
++static uint8_t sync_vk[256];             /* keys down as of the key messages taken (next_message) */
+ static int quit_posted;
+ static uint32_t quit_code, quit_tid;
+ static uint32_t last_time, last_pos;
+@@ -1367,6 +1368,8 @@
+     W32(m, q.hwnd); W32(m + 4, q.msg); W32(m + 8, q.wparam); W32(m + 12, q.lparam);
+     W32(m + 16, q.time); W32(m + 20, 0); W32(m + 24, 0);
+     last_time = q.time;
++    if (remove && (q.msg == 0x0100 || q.msg == 0x0101 || q.msg == 0x0104 || q.msg == 0x0105))
++        sync_vk[q.wparam & 0xff] = !(q.msg & 1);   /* (the key state as of the messages taken: TranslateMessage) */
+     if (remove && q.msg != WM_PAINT && q.msg != WM_TIMER && q.msg != 0x0200)
+         LOG(LOG_WIN, "message %x to %x (w=%x l=%x)", q.msg, q.hwnd, q.wparam, q.lparam);
+     return 1;
+@@ -1472,7 +1475,12 @@
+ {
+     uint32_t msg = R32(m + 4), vk = R32(m + 8);
+     if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) {
+-        int ch = vk_to_char(vk, host_shift_down());
++        /* Shift as of the messages the program has taken so far, as Windows' TranslateMessage reads the
++           thread's synchronized key state, not the keyboard now: when several key events come within one
++           frame (Shift down, '-' down and up, Shift up, all pumped before the program translates the '-'),
++           the keyboard's state now has Shift up already and '_' became '-' [verified: port/client/input
++           run t02, the console's first command typed as "cl-fov"]. */
++        int ch = vk_to_char(vk, sync_vk[0x10]);
+         if (ch) {
+             queue_put(R32(m), msg == WM_KEYDOWN ? 0x0102 : WM_SYSCHAR, ch, R32(m + 12));
+             return 1;

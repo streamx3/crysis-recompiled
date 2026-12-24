@@ -1,0 +1,7 @@
+until_frames 400
+wait 3
+move 119 520
+wait 1
+click
+wait 3
+shot options

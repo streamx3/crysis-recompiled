@@ -1,0 +1,69 @@
+3DNow! instructions are run-time stops by design (the CPU the program sees has none): named, listed in stops.txt, no longer discovery errors of the function that holds them; self-test case
+--- a/translator/codegen.py
++++ b/translator/codegen.py
+@@ -1128,6 +1128,11 @@
+             # pointer it knows is null, __builtin_trap): a stop that says so, like int3's
+             E('SAVE(); trap_ud2(c, %s); return;' % hx(a))
+             return True
++        if m in simd.NOW3D:
++            # 3DNow!: the CPU the program sees has none (runtime cpu_cpuid), so this is reached only past a
++            # feature check the program fails; a stop that names the instruction if it ever is
++            E('SAVE(); unsupported(c, %s, "%s (3DNow!: the CPU the program sees has none)"); return;' % (hx(a), i.text))
++            return True
+         if m in STRING and not xmm_form(ops):
+             return self.string(i, pre, m)       # (SSE2's movsd / cmpsd name xmm registers: simd)
+         if m in simd.MNEMONICS:
+--- a/translator/discover.py
++++ b/translator/discover.py
+@@ -31,9 +31,13 @@
+     likely data). The kinds:
+     'trap'    ud2, the invalid-opcode trap GCC and Clang put where code cannot go on (after a load through a
+               pointer known to be null, __builtin_trap)
++    '3DNow!'  AMD's 3DNow! instructions: the CPU the program sees has none (runtime cpu_cpuid), so the program
++              runs them only past a feature check it fails
+     """
+     if i.mn == 'ud2':
+         return 'trap'
++    if i.mn in simd.NOW3D:
++        return '3DNow!'
+     return None
+ 
+ 
+--- a/translator/simd.py
++++ b/translator/simd.py
+@@ -10,6 +10,12 @@
+ 3DNow! is never reached: the CPU the program sees (runtime cpu_cpuid) is an Intel without it.
+ """
+ 
++# AMD's 3DNow! (0f 0f xx, femms, and the 0f 0d prefetches): not translated. The CPU the program sees has none
++# (runtime cpu_cpuid: extended leaf 0x80000001 answers 0), so a program reaches these only past a feature check it
++# fails. Each is a run-time stop that names it (codegen), listed in the output's stops.txt (recomp).
++NOW3D = {'pavgusb', 'pf2id', 'pf2iw', 'pfacc', 'pfadd', 'pfcmpeq', 'pfcmpge', 'pfcmpgt', 'pfmax', 'pfmin', 'pfmul',
++         'pfnacc', 'pfpnacc', 'pfrcp', 'pfrcpit1', 'pfrcpit2', 'pfrsqit1', 'pfrsqrt', 'pfsub', 'pfsubr', 'pi2fd',
++         'pi2fw', 'pmulhrw', 'pswapd', 'femms', 'prefetch', 'prefetchw'}
+ 
+ SS_ARITH = {'addss': '_mm_add_ss', 'subss': '_mm_sub_ss', 'mulss': '_mm_mul_ss',
+             'divss': '_mm_div_ss', 'minss': '_mm_min_ss', 'maxss': '_mm_max_ss'}
+--- a/tests/selftest/cases.s
++++ b/tests/selftest/cases.s
+@@ -1259,3 +1259,20 @@
+         ud2
+ 1:      lea eax, [ecx + ebx]
+         ret
++# 3DNow! behind a feature test that fails, as programs do after cpuid (the flag word's 3DNow! bit is clear):
++# the instructions are run-time stops by design (stops.txt), the other path runs
++case_3dnow_gated:
++        movd mm0, eax
++        movd mm1, ebx
++        xor ecx, ecx
++        test cl, 4
++        jz 1f
++        pfmul mm0, mm1
++        pfadd mm0, mm1
++        pswapd mm1, mm0
++        femms
++        jmp 2f
++1:      paddd mm0, mm1
++        emms
++2:      movd eax, mm0
++        ret

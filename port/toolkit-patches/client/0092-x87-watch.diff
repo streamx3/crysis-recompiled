@@ -1,0 +1,131 @@
+Reason: diagnostic, off by default (<PORT>_X87_WATCH, <PORT>_X87_WATCH_RA): reports x87 stack-top drift (fxam with a non-zero top, fldenv moving the top, a call through a pointer or an instrumented direct call that pops below empty) with the generated functions on the host stack.
+--- a/runtime/win32/main.c
++++ b/runtime/win32/main.c
+@@ -384,8 +384,52 @@
+     icall(c, t);
+ }
+ 
++static void icall_body(CPU *c, uint32_t t);
++int x87_watch_enabled(void);
++void x87_watch(CPU *c, int kind, const char *what, uint32_t v);
++extern int x87_watch_on;
++
++/* [deathfix diagnostic] called only by the instrumented copies of generated files in the diagnostic program
++   (diag/scripts/instrument.py): a direct call whose callee left the x87 top other than as it was or one pushed */
++void x87_dcall(CPU *c, uint32_t callee, uint32_t top0)
++{
++    if (!x87_watch_enabled() || top0 != 0) return;    /* (only from an empty stack: callees such as _ftol pop
++                                                             their argument, a value the caller pushed) */
++    char what[96];
++    snprintf(what, sizeof what, "direct call to %08x moved the top %u -> %u, callee", callee, top0, c->ftop & 7);
++    x87_watch(c, 4, what, callee);
++}
++
++/* [deathfix diagnostic, off by default: <PORT>_X87_WATCH] a call through a pointer whose callee leaves the x87
++   stack top other than as it was or one value pushed (a return value) is reported with the target and the
++   return address */
+ void icall(CPU *c, uint32_t t)
+ {
++    if (__builtin_expect(x87_watch_on != 0, 0) && x87_watch_enabled()) {
++        uint32_t top0 = c->ftop & 7, ra = R32(c->esp);
++        icall_body(c, t);
++        uint32_t pushed = (top0 - c->ftop) & 7;
++        static uint32_t watch_ra = 1;    /* <PORT>_X87_WATCH_RA=<hex>: every call returning there, with its effect */
++        if (watch_ra == 1) { const char *e = port_getenv("X87_WATCH_RA"); watch_ra = e ? strtoul(e, NULL, 16) : 0; }
++        if (watch_ra && ra == watch_ra) {
++            char what[96];
++            snprintf(what, sizeof what, "watched call to %08x (return address %08x): top %u -> %u, target", t, ra,
++                     top0, c->ftop & 7);
++            x87_watch(c, 5, what, t);
++        }
++        if (pushed > 1) {
++            char what[96];
++            snprintf(what, sizeof what, "call to %08x (return address %08x) moved the top %u -> %u, target", t, ra,
++                     top0, c->ftop & 7);
++            x87_watch(c, 3, what, t);
++        }
++        return;
++    }
++    icall_body(c, t);
++}
++
++static void icall_body(CPU *c, uint32_t t)
++{
+     if (icall_hook) {
+         icall_hook(c, t);
+         return;
+@@ -531,6 +575,32 @@
+ static __thread CPU *tls_cpu;
+ CPU *current_cpu(void) { return tls_cpu; }
+ void set_current_cpu(CPU *c) { tls_cpu = c; }
++
++/* [deathfix, diagnostic, off by default] <PORT>_X87_WATCH set: reports on the emulated x87 stack top (fpu.c: fxam
++   run with a top that is not 0, fldenv that moves the top; frame_presented: the presenting thread's top when it
++   changes), each with the generated functions on the host stack; at most 40 reports of each kind. */
++extern unsigned long frame_count;
++int x87_watch_on = -1;
++int x87_watch_enabled(void)
++{
++    if (x87_watch_on < 0) x87_watch_on = port_getenv("X87_WATCH") != NULL;
++    return x87_watch_on;
++}
++void x87_watch(CPU *c, int kind, const char *what, uint32_t v)
++{
++    static int n[8];
++    if (__atomic_fetch_add(&n[kind & 7], 1, __ATOMIC_RELAXED) >= 40) return;
++    uint64_t m; memcpy(&m, &c->st[c->ftop & 7], 8);
++    uint16_t e; memcpy(&e, (char *)&c->st[c->ftop & 7] + 8, 2);
++    logmsg(LOG_ALWAYS, "x87watch: %s %08x: top %u, ST(0) bits %04x:%016llx, frame %lu", what, v, c->ftop & 7, e,
++           (unsigned long long)m, frame_count);
++    void *bt[32];
++    int nb = backtrace(bt, 32), k = 0;
++    char **sym = backtrace_symbols(bt, nb);
++    for (int i = 0; i < nb && sym && k < 10; i++)
++        if (strstr(sym[i], "(F_")) { const char *p = strstr(sym[i], "(F_"); logmsg(LOG_ALWAYS, "x87watch:   at %s", p); k++; }
++    free(sym);
++}
+ static int thread_counter;
+ #define MAX_CPUS 64
+ static CPU *all_cpus[MAX_CPUS];          /* (records are never freed) */
+@@ -1498,6 +1568,11 @@
+ void frame_presented(void)
+ {
+     frame_count++;
++    if (x87_watch_on && x87_watch_enabled()) {  /* [deathfix diagnostic] the presenting thread's x87 top */
++        static uint32_t last_top;
++        CPU *c = current_cpu();
++        if (c && (c->ftop & 7) != last_top) { last_top = c->ftop & 7; x87_watch(c, 2, "frame: top changed, frame", (uint32_t)frame_count); }
++    }
+     game_frames += (unsigned long)port_frame_ticks();
+     for (int i = 0; i < nshots; i++)
+         if (shot_frame(i) == frame_count) {
+--- a/runtime/cpu/fpu.c
++++ b/runtime/cpu/fpu.c
+@@ -132,10 +132,18 @@
+    starts empty at top 0 (fninit, a new thread), so ST(0)..ST(d-1) are valid with
+    d = (8 - ftop) & 7, and ST(0) is empty exactly when ftop is 0. (A full stack of 8 also has top 0:
+    it reads as empty here; ffree is not modelled.) */
++/* [deathfix diagnostic] the x87 watch lives in main.c (runtime/win32); these weak stand-ins keep fpu.c usable without
++   it (the toolkit's self-test links fpu.c alone): off */
++__attribute__((weak)) int x87_watch_on = 0;
++__attribute__((weak)) int x87_watch_enabled(void) { return 0; }
++__attribute__((weak)) void x87_watch(CPU *c, int kind, const char *what, uint32_t v) { (void)c; (void)kind; (void)what; (void)v; }
++
+ void fpu_xam(CPU *c)
+ {
+     f80 v = ST(0);
+     uint16_t sw;
++    if (x87_watch_on && (c->ftop & 7) && x87_watch_enabled())
++        x87_watch(c, 0, "fxam with top not 0", 0);
+     if ((c->ftop & 7) == 0) {
+         sw = (uint16_t)(0x4100 | (__builtin_signbit((long double)v) ? 0x200 : 0));
+         setcc(c, sw, 0x4700);
+@@ -481,6 +489,8 @@
+     fpu_setcw(c, R16(a));
+     uint16_t sw = (uint16_t)R16(a + 4);
+     c->fsw = sw & 0x4700;
++    if (x87_watch_on && ((sw >> 11) & 7) != (c->ftop & 7) && x87_watch_enabled())
++        x87_watch(c, 1, "fldenv moves the top to", (sw >> 11) & 7);
+     c->ftop = (sw >> 11) & 7;
+ }
+ 

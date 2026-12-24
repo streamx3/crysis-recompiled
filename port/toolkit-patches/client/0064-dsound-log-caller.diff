@@ -1,0 +1,85 @@
+runtime dsound.c: the sound log names the caller's return address on DirectSoundCreate(8) and the IDirectSound object calls (QueryInterface, AddRef, Release, SetCooperativeLevel, GetSpeakerConfig, CreateSoundBuffer), to see which module takes FMOD's DirectSound object; log text only
+--- a/runtime/win32/dsound.c
++++ b/runtime/win32/dsound.c
+@@ -254,6 +254,7 @@
+     return s;
+ }
+ #define BUFNAME(b) buf_str((b), (char[32]){0}, 32)
++#define RETADDR R32(c->esp)        /* the caller's return address (which module asks), for the log */
+ 
+ /* ------------------------------------------------------------------ volume and pan */
+ static float gain_of(int32_t mb)
+@@ -1140,7 +1141,7 @@
+     if (is_guid(riid, G_IUNKNOWN) || is_guid(riid, G_IDIRECTSOUND) || is_guid(riid, G_IDS8)) {
+         d->refs++;
+         W32(ppv, ARG(0));
+-        LOG(LOG_SOUND, "IDirectSound::QueryInterface(%s) -> self", guid_str(riid, g, sizeof g));
++        LOG(LOG_SOUND, "IDirectSound::QueryInterface(%s) -> self (from %08x)", guid_str(riid, g, sizeof g), RETADDR);
+         return DS_OK;
+     }
+     W32(ppv, 0);
+@@ -1151,7 +1152,7 @@
+ SMETHOD(ds_AddRef, 1)
+ {
+     DS *d = com_host(ARG(0));
+-    LOG(LOG_SOUND, "IDirectSound::AddRef -> %d", d->refs + 1);
++    LOG(LOG_SOUND, "IDirectSound::AddRef -> %d (from %08x)", d->refs + 1, RETADDR);
+     return (uint32_t)++d->refs;
+ }
+ 
+@@ -1159,7 +1160,7 @@
+ {
+     DS *d = com_host(ARG(0));
+     int r = --d->refs;
+-    LOG(LOG_SOUND, "IDirectSound::Release -> %d", r);
++    LOG(LOG_SOUND, "IDirectSound::Release -> %d (from %08x)", r, RETADDR);
+     if (r <= 0) {
+         ds_destroy(d);
+         return 0;
+@@ -1250,8 +1251,8 @@
+         memset(gptr(b->pcm->mem), 0x80, bytes);
+     update_gains(b);
+     W32(pp, b->obj);
+-    LOG(LOG_SOUND, "IDirectSound::CreateSoundBuffer(%u bytes, %s, %s) -> %s %08x (memory %08x)",
+-        bytes, wfx_str(wfx, w, sizeof w), caps_str(flags, f, sizeof f), BUFNAME(b), b->obj, b->pcm->mem);
++    LOG(LOG_SOUND, "IDirectSound::CreateSoundBuffer(%u bytes, %s, %s) -> %s %08x (memory %08x) (from %08x)",
++        bytes, wfx_str(wfx, w, sizeof w), caps_str(flags, f, sizeof f), BUFNAME(b), b->obj, b->pcm->mem, RETADDR);
+     return DS_OK;
+ }
+ 
+@@ -1325,7 +1326,7 @@
+             "buffer) is not implemented");
+     d->hwnd = hwnd;
+     d->level = level;
+-    LOG(LOG_SOUND, "IDirectSound::SetCooperativeLevel(hwnd %08x, %s)", hwnd, names[level]);
++    LOG(LOG_SOUND, "IDirectSound::SetCooperativeLevel(hwnd %08x, %s) (from %08x)", hwnd, names[level], RETADDR);
+     return DS_OK;
+ }
+ 
+@@ -1346,7 +1347,7 @@
+     if (!ARG(1))
+         FAIL(DSERR_INVALIDPARAM, "IDirectSound::GetSpeakerConfig(NULL)");
+     W32(ARG(1), d->speaker);
+-    LOG(LOG_SOUND, "IDirectSound::GetSpeakerConfig -> %08x", d->speaker);
++    LOG(LOG_SOUND, "IDirectSound::GetSpeakerConfig -> %08x (from %08x)", d->speaker, RETADDR);
+     return DS_OK;
+ }
+ 
+@@ -2076,7 +2077,7 @@
+     DS *d = ds_new(1);
+     pthread_mutex_unlock(&snd_lock);
+     W32(pp, d->obj);
+-    LOG(LOG_SOUND, "DirectSoundCreate -> %08x", d->obj);
++    LOG(LOG_SOUND, "DirectSoundCreate -> %08x (from %08x)", d->obj, RETADDR);
+     return DS_OK;
+ }
+ 
+@@ -2094,7 +2095,7 @@
+     DS *d = ds_new(1);
+     pthread_mutex_unlock(&snd_lock);
+     W32(pp, d->obj);
+-    LOG(LOG_SOUND, "DirectSoundCreate8 -> %08x", d->obj);
++    LOG(LOG_SOUND, "DirectSoundCreate8 -> %08x (from %08x)", d->obj, RETADDR);
+     return DS_OK;
+ }
+ 

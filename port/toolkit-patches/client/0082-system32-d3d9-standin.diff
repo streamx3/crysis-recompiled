@@ -1,0 +1,43 @@
+files.c: C:\WINDOWS\system32\d3d9.dll exists (an empty read-only stand-in entry, SIMPLIFIED) so that 'is DirectX 9 installed' checks such as FMOD's answer as on Windows XP with DirectX 9.0c
+--- a/runtime/win32/files.c
++++ b/runtime/win32/files.c
+@@ -287,6 +287,30 @@
+     return 0;
+ }
+ 
++/* Files of Windows' own system folder that programs look for to learn what is installed, where the runtime
++   stands in for the DLL itself (LoadLibrary finds its stand-in; GetModuleFileName already names this path).
++   Windows XP with DirectX 9.0c has C:\WINDOWS\system32\d3d9.dll; FMOD Ex 4.07 opens it (CreateFileA, read,
++   OPEN_EXISTING), reads its size (GetFileSize) and closes it, and runs its DirectSound output in its DirectX 9
++   mode only if that open succeeds (fmodex 0x1002ac2b..0x1002ac9b). The entry exists for reading only and has
++   no bytes: the stand-in has no file image (SIMPLIFIED: a program that reads the file, e.g. for its version
++   resource, gets an empty file where Windows has the DLL). A real file of that name in the user folder's
++   drive_c wins. rel: the drive_c-relative path, '/' separated. Returns 1 with the host path in out. */
++static const char *const standin_files[] = {"drive_c/WINDOWS/system32/d3d9.dll"};
++static int system_file_standin(const char *rel, char *out, size_t n)
++{
++    for (size_t i = 0; i < sizeof standin_files / sizeof *standin_files; i++)
++        if (!strcasecmp(rel, standin_files[i])) {
++            static int said;
++            if (!__atomic_exchange_n(&said, 1, __ATOMIC_RELAXED))
++                LOG(LOG_ALWAYS, "SIMPLIFIED: C:\\%s is an empty stand-in entry (the runtime's DLL has no file "
++                    "image); it exists so that 'is DirectX 9 installed' checks answer as on Windows XP with "
++                    "DirectX 9.0c", rel + 8);
++            snprintf(out, n, "/dev/null");
++            return 1;
++        }
++    return 0;
++}
++
+ int path_to_host(const char *win, char *out, size_t n, int for_write)
+ {
+     char rel[1024];
+@@ -305,6 +329,8 @@
+     }
+     int in_user = resolve_ci(user_dir, rel, user_path, sizeof user_path);
+     if (outside) {
++        if (!in_user && !for_write && system_file_standin(rel, out, n))
++            return 1;
+         snprintf(out, n, "%s", user_path);
+         return in_user;
+     }

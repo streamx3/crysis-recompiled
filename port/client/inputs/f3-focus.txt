@@ -1,0 +1,22 @@
+# I5: focus lost and gained (SDL window focus events), pointer moved meanwhile; what the game receives
+until_frames 400
+wait 3
+move 230 290
+wait 1
+shot 20-hover-before-focus-loss
+wait 1
+focus lost
+wait 2
+shot 21-focus-lost
+wait 1
+move 230 540
+wait 1
+shot 22-moved-while-unfocused
+wait 1
+focus gained
+wait 2
+shot 23-focus-gained
+wait 1
+move 230 602
+wait 1
+shot 24-hover-after-focus-back

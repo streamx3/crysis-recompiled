@@ -1,0 +1,158 @@
+translate SSE3's packed forms (addsubps/pd, haddps/pd, hsubps/pd, movshdup, movsldup, lddqu) with the host CPU's own instruction; Wine msvcp80 uses addsubpd without a cpuid check (std::complex<double> operator*=); self-test cases
+--- a/runtime/cpu/cpu.h
++++ b/runtime/cpu/cpu.h
+@@ -190,6 +190,37 @@
+ /* fisttp m16 / m32 (SSE3): the same truncating store at 16 and 32 bits (integer indefinite on overflow) */
+ static inline int16_t fpu_istt16(f80 v) { int16_t r; __asm__("fisttps %0" : "=m"(r) : "t"(v) : "st"); return r; }
+ static inline int32_t fpu_istt32(f80 v) { int32_t r; __asm__("fisttpl %0" : "=m"(r) : "t"(v) : "st"); return r; }
++/* SSE3's packed add/subtract, horizontal add and subtract, and doubling moves (simd.py SSE3): the host CPU's own
++   instruction (every x86-64 CPU has SSE3; the assembler takes it whatever -m options the file is built with), so
++   rounding and NaNs are the CPU's. Both operands in registers: a memory operand would have to be aligned.
++   Other hosts: the same lanes in C (NaN payloads then follow the compiler's operand order). */
++#if defined(__x86_64__) || defined(__i386__)
++#define CPU_SSE3_2(name, T, insn) static inline T name(T a, T b) { __asm__(insn " %1, %0" : "+x"(a) : "x"(b)); return a; }
++#define CPU_SSE3_1(name, T, insn) static inline T name(T a) { T r; __asm__(insn " %1, %0" : "=x"(r) : "x"(a)); return r; }
++CPU_SSE3_2(cpu_addsubps, __m128, "addsubps")
++CPU_SSE3_2(cpu_addsubpd, __m128d, "addsubpd")
++CPU_SSE3_2(cpu_haddps, __m128, "haddps")
++CPU_SSE3_2(cpu_haddpd, __m128d, "haddpd")
++CPU_SSE3_2(cpu_hsubps, __m128, "hsubps")
++CPU_SSE3_2(cpu_hsubpd, __m128d, "hsubpd")
++CPU_SSE3_1(cpu_movshdup, __m128, "movshdup")
++CPU_SSE3_1(cpu_movsldup, __m128, "movsldup")
++#else
++static inline __m128 cpu_addsubps(__m128 a, __m128 b)
++{ float x[4], y[4]; _mm_storeu_ps(x, a); _mm_storeu_ps(y, b); x[0] -= y[0]; x[1] += y[1]; x[2] -= y[2]; x[3] += y[3]; return _mm_loadu_ps(x); }
++static inline __m128d cpu_addsubpd(__m128d a, __m128d b)
++{ double x[2], y[2]; _mm_storeu_pd(x, a); _mm_storeu_pd(y, b); x[0] -= y[0]; x[1] += y[1]; return _mm_loadu_pd(x); }
++static inline __m128 cpu_haddps(__m128 a, __m128 b)
++{ float x[4], y[4], r[4]; _mm_storeu_ps(x, a); _mm_storeu_ps(y, b); r[0] = x[0] + x[1]; r[1] = x[2] + x[3]; r[2] = y[0] + y[1]; r[3] = y[2] + y[3]; return _mm_loadu_ps(r); }
++static inline __m128d cpu_haddpd(__m128d a, __m128d b)
++{ double x[2], y[2], r[2]; _mm_storeu_pd(x, a); _mm_storeu_pd(y, b); r[0] = x[0] + x[1]; r[1] = y[0] + y[1]; return _mm_loadu_pd(r); }
++static inline __m128 cpu_hsubps(__m128 a, __m128 b)
++{ float x[4], y[4], r[4]; _mm_storeu_ps(x, a); _mm_storeu_ps(y, b); r[0] = x[0] - x[1]; r[1] = x[2] - x[3]; r[2] = y[0] - y[1]; r[3] = y[2] - y[3]; return _mm_loadu_ps(r); }
++static inline __m128d cpu_hsubpd(__m128d a, __m128d b)
++{ double x[2], y[2], r[2]; _mm_storeu_pd(x, a); _mm_storeu_pd(y, b); r[0] = x[0] - x[1]; r[1] = y[0] - y[1]; return _mm_loadu_pd(r); }
++static inline __m128 cpu_movshdup(__m128 a) { return _mm_shuffle_ps(a, a, 0xf5); }
++static inline __m128 cpu_movsldup(__m128 a) { return _mm_shuffle_ps(a, a, 0xa0); }
++#endif
+ static inline f80 fpu_fsqrt(f80 v) { __asm__("fsqrt" : "+t"(v)); return v; }
+ static inline f80 fpu_fabs(f80 v) { __asm__("fabs" : "+t"(v)); return v; }
+ static inline f80 fpu_frndint(f80 v) { __asm__("frndint" : "+t"(v)); return v; }
+--- a/translator/simd.py
++++ b/translator/simd.py
+@@ -10,6 +10,7 @@
+ 3DNow! is never reached: the CPU the program sees (runtime cpu_cpuid) is an Intel without it.
+ """
+ 
++
+ SS_ARITH = {'addss': '_mm_add_ss', 'subss': '_mm_sub_ss', 'mulss': '_mm_mul_ss',
+             'divss': '_mm_div_ss', 'minss': '_mm_min_ss', 'maxss': '_mm_max_ss'}
+ PS_ARITH = {'addps': '_mm_add_ps', 'subps': '_mm_sub_ps', 'mulps': '_mm_mul_ps',
+@@ -52,7 +53,13 @@
+ SHIFTS = {'psllw': 'sll_epi16', 'pslld': 'sll_epi32', 'psllq': 'sll_epi64',
+           'psrlw': 'srl_epi16', 'psrld': 'srl_epi32', 'psrlq': 'srl_epi64',
+           'psraw': 'sra_epi16', 'psrad': 'sra_epi32'}
+-SSE2_FP = (set(SD_ARITH) | set(PD_ARITH) |
++# SSE3's packed forms (fisttp is x87: codegen.x87; movddup below): done by the host CPU's own instruction
++# (cpu.h cpu_addsubps ...), like fisttp. Wine's msvcp80 uses addsubpd without asking cpuid (std::complex<double>
++# operator*=, built by GCC with SSE3 on).
++SSE3 = {'addsubps': ('cpu_addsubps', 'ps'), 'addsubpd': ('cpu_addsubpd', 'pd'),
++        'haddps': ('cpu_haddps', 'ps'), 'haddpd': ('cpu_haddpd', 'pd'),
++        'hsubps': ('cpu_hsubps', 'ps'), 'hsubpd': ('cpu_hsubpd', 'pd')}
++SSE2_FP = (set(SD_ARITH) | set(PD_ARITH) | set(SSE3) | {'movshdup', 'movsldup', 'lddqu'} |
+            {'movddup', 'sqrtsd', 'sqrtpd', 'movsd', 'movapd', 'movupd', 'movntpd', 'movlpd', 'movhpd',
+             'movmskpd', 'shufpd', 'comisd', 'ucomisd', 'cvtss2sd', 'cvtsd2ss', 'cvtsi2sd',
+             'cvtsd2si', 'cvttsd2si', 'cvtdq2pd', 'cvtpd2dq', 'cvttpd2dq', 'cvtps2pd', 'cvtpd2ps',
+@@ -363,6 +370,20 @@
+             E(self.put_pd(ops[0], '_mm_cmp%s_%s(%s, %s)' % (m[3:-2], kind, self.pd(ops[0]),
+                                                              self.pd(ops[1], 8 if kind == 'sd' else None))))
+             return False
++        if m in SSE3:                   # SSE3: add/subtract and horizontal add, subtract (the host's instruction)
++            fn, kind = SSE3[m]
++            if kind == 'ps':
++                d = self.x(ops[0])
++                E('%s = %s(%s, %s);' % (d, fn, d, self.ps(ops[1], 16)))
++            else:
++                E(self.put_pd(ops[0], '%s(%s, %s)' % (fn, self.pd(ops[0]), self.pd(ops[1], 16))))
++            return False
++        if m in ('movshdup', 'movsldup'):   # SSE3: the odd / even singles doubled
++            E('%s = cpu_%s(%s);' % (self.x(ops[0]), m, self.ps(ops[1], 16)))
++            return False
++        if m == 'lddqu':                # SSE3: an unaligned 128-bit integer load (as movdqu)
++            E('%s = _mm_castsi128_ps(%s);' % (self.x(ops[0]), self.si(ops[1], 16)))
++            return False
+         if m == 'movddup':              # SSE3: the low double into both halves
+             if self.is_x(ops[1]):
+                 E(self.put_pd(ops[0], '_mm_unpacklo_pd(%s, %s)' % (self.pd(ops[1]), self.pd(ops[1]))))
+--- a/tests/selftest/cases.s
++++ b/tests/selftest/cases.s
+@@ -1185,3 +1185,68 @@
+         mov dword ptr [esp - 12], 0
+         mov dword ptr [esp - 16], 0
+         ret
++
++# ---------------------------------------------------------------- crysis client: added instruction cases
++# SSE3's packed forms: add/subtract, horizontal add and subtract (register and memory sources, the same
++# register twice, a misaligned memory source through lddqu / movups first), the doubling moves, lddqu
++case_sse3_addsub:
++        movups xmm0, [S + 0x200]
++        movups xmm1, [S + 0x210]
++        addsubps xmm0, xmm1
++        movups [R + 0], xmm0
++        movupd xmm2, [S + 0x100]
++        movupd xmm3, [S + 0x110]
++        addsubpd xmm2, xmm3
++        movupd [R + 16], xmm2
++        movaps xmm4, [S + 0x220]
++        addsubps xmm4, [S + 0x230]
++        movups [R + 32], xmm4
++        movapd xmm5, [S + 0x120]
++        addsubpd xmm5, [S + 0x130]
++        movupd [R + 48], xmm5
++        addsubps xmm1, xmm1
++        movups [R + 64], xmm1
++        addsubpd xmm3, xmm3
++        movupd [R + 80], xmm3
++        movups xmm6, [S + 0]            # random bits: NaNs, infinities, denormals as they come
++        movups xmm7, [S + 16]
++        addsubps xmm6, xmm7
++        movups [R + 96], xmm6
++        ret
++case_sse3_hadd:
++        movups xmm0, [S + 0x200]
++        movups xmm1, [S + 0x210]
++        haddps xmm0, xmm1
++        movups [R + 0], xmm0
++        hsubps xmm1, [S + 0x220]
++        movups [R + 16], xmm1
++        movupd xmm2, [S + 0x100]
++        movupd xmm3, [S + 0x110]
++        haddpd xmm2, xmm3
++        movupd [R + 32], xmm2
++        hsubpd xmm3, [S + 0x120]
++        movupd [R + 48], xmm3
++        haddps xmm0, xmm0
++        movups [R + 64], xmm0
++        hsubpd xmm2, xmm2
++        movupd [R + 80], xmm2
++        movups xmm4, [S + 0x230]
++        hsubps xmm4, xmm0
++        movups [R + 96], xmm4
++        movupd xmm5, [S + 0x130]
++        haddpd xmm5, [S + 0x140]
++        movupd [R + 112], xmm5
++        ret
++case_sse3_movdup:
++        movshdup xmm0, [S + 0x200]
++        movups [R + 0], xmm0
++        movsldup xmm1, [S + 0x210]
++        movups [R + 16], xmm1
++        movups xmm2, [S + 0x13]
++        movshdup xmm3, xmm2
++        movups [R + 32], xmm3
++        movsldup xmm2, xmm2
++        movups [R + 48], xmm2
++        lddqu xmm4, [S + 0x25]
++        movdqu [R + 64], xmm4
++        ret

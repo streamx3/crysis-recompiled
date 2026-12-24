@@ -1,0 +1,22 @@
+# d02 (deathfix, K4): island from the command line, the intro skipped by the game's own skip_cutscene (Space, as d01),
+# then no input: the player drowns; the game counts down "Loading last save game in N seconds" and reloads the last
+# save by itself. Pictures every 5 s through the death, the countdown and the reload; then W held 3 s (play goes on)
+# and the console's quit (the e2a runs' way to quit). The weston pictures (SHOT_EVERY=5) cover the same span.
+until_log 900 island loading time
+wait 10
+key Return 150
+wait 5
+loop 4
+key Space 150
+wait 5
+endloop
+shot d02-%n-after-skip
+loop 44
+wait 5
+shot d02-%n
+endloop
+hold W 3000
+wait 2
+shot d02-%n-after-w
+console quit
+wait 30

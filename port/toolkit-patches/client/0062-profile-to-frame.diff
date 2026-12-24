@@ -1,0 +1,55 @@
+runtime sampler (measurement): <PORT>_PROFILE_TO=<frame> writes the samples once that frame is reached (a run whose exit stops early still leaves them); written once
+--- a/runtime/win32/prof.c
++++ b/runtime/win32/prof.c
+@@ -6,6 +6,8 @@
+    time, waits included. */
+ #define _GNU_SOURCE
+ #include <dlfcn.h>
++#include <pthread.h>
++#include <time.h>
+ #include <signal.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -38,6 +40,9 @@
+ 
+ static void prof_write(void)
+ {
++    static int written;
++    if (__atomic_exchange_n(&written, 1, __ATOMIC_ACQ_REL))
++        return;                         /* (once: at PROFILE_TO or at the exit, whichever comes first) */
+     struct itimerval off = {0};
+     setitimer(ITIMER_PROF, &off, NULL);
+     unsigned n = nsamples < MAX_SAMPLES ? nsamples : MAX_SAMPLES;
+@@ -58,6 +63,21 @@
+     LOG(LOG_ALWAYS, "profile: %u samples written to %s", n, outpath);
+ }
+ 
++/* <PORT>_PROFILE_TO=<frame> (port/client/level): the samples are written once that frame is reached, by a host thread
++   that looks at the frame count ten times a second (a run whose exit stops before the runtime's exit calls would
++   leave no file) */
++static unsigned long to_frame;
++static void *prof_watch(void *a)
++{
++    (void)a;
++    while (frame_count < to_frame) {
++        struct timespec t = {0, 100000000};
++        nanosleep(&t, NULL);
++    }
++    prof_write();
++    return NULL;
++}
++
+ void prof_init(void)
+ {
+     const char *p = port_getenv("PROFILE");
+@@ -74,4 +94,10 @@
+     struct itimerval it = {{0, 1000}, {0, 1000}};
+     setitimer(ITIMER_PROF, &it, NULL);
+     runtime_at_exit(prof_write);
++    const char *to = port_getenv("PROFILE_TO");
++    to_frame = to ? strtoul(to, NULL, 10) : 0;
++    if (to_frame) {
++        pthread_t t;
++        if (!pthread_create(&t, NULL, prof_watch, NULL)) pthread_detach(t);
++    }
+ }

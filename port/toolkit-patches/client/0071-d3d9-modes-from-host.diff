@@ -1,0 +1,165 @@
+The Direct3D 9 mode list and adapter mode are the host screen's (window's screen, pixels, desktop mode always present, no duplicates), not DXVK's first-screen list in points.
+--- a/runtime/win32/win.c
++++ b/runtime/win32/win.c
+@@ -522,6 +522,76 @@
+     *h = desk_h;
+ }
+ 
++/* (port/client/input) THE DISPLAY MODES the program is told about (the Direct3D 9 adapter's mode
++   list, through the bridge): SDL3's full-screen modes of the window's screen (else the main one),
++   converted from points to pixels (pixel_density), the desktop mode (host_desktop_size at
++   host_refresh_hz) always among them, sorted by width, height, refresh, exact duplicates removed.
++   Built on SDL's thread (the one that takes host events; SDL's video calls belong there) at each
++   call from it; another thread gets the list as last built. out: w, h, hz per mode. */
++typedef struct { int w, h, hz; } HostMode;
++static HostMode hmodes[256];
++static int nhmodes;
++static pthread_mutex_t hmodes_lock = PTHREAD_MUTEX_INITIALIZER;
++static int hmode_cmp(const void *a, const void *b)
++{
++    const HostMode *x = a, *y = b;
++    return x->w != y->w ? x->w - y->w : x->h != y->h ? x->h - y->h : x->hz - y->hz;
++}
++static void hmode_add(HostMode *m, int *n, int w, int h, int hz)
++{
++    if (w < 320 || h < 200 || *n >= 256) return;
++    for (int i = 0; i < *n; i++)
++        if (m[i].w == w && m[i].h == h && m[i].hz == hz) return;
++    m[*n].w = w; m[*n].h = h; m[*n].hz = hz;
++    (*n)++;
++}
++int host_display_modes(int *out, int max)
++{
++    if (!sdl_ok || host_no_screen())
++        return 0;
++    pthread_mutex_lock(&hmodes_lock);
++    if (pthread_equal(pthread_self(), sdl_thread) || !nhmodes) {
++        int dw, dh, dhz = host_refresh_hz();
++        host_desktop_size(&dw, &dh);
++        HostMode m[256];
++        int n = 0, from_sdl = 0;
++        if (pthread_equal(pthread_self(), sdl_thread)) {
++            SDL_DisplayID d = window ? SDL_GetDisplayForWindow(window) : 0;
++            if (!d) d = screen_pick();
++            if (!d) d = SDL_GetPrimaryDisplay();
++            int k = 0;
++            SDL_DisplayMode **list = SDL_GetFullscreenDisplayModes(d, &k);
++            for (int i = 0; list && i < k && n < 255; i++) {
++                float pd = list[i]->pixel_density > 0 ? list[i]->pixel_density : 1.0f;
++                int hz = list[i]->refresh_rate >= 1.0f ? (int)lroundf(list[i]->refresh_rate) : dhz;
++                hmode_add(m, &n, (int)lroundf(list[i]->w * pd), (int)lroundf(list[i]->h * pd), hz);
++                from_sdl++;
++            }
++            SDL_free(list);
++        }
++        hmode_add(m, &n, dw, dh, dhz);                 /* the desktop mode, always */
++        qsort(m, (size_t)n, sizeof *m, hmode_cmp);
++        if (n != nhmodes || memcmp(m, hmodes, (size_t)n * sizeof *m)) {
++            char txt[4096];
++            int o = 0;
++            for (int i = 0; i < n && o < (int)sizeof txt - 32; i++)
++                o += snprintf(txt + o, sizeof txt - o, "%s%dx%d@%d", i ? " " : "", m[i].w, m[i].h, m[i].hz);
++            LOG(LOG_ALWAYS, "display modes: %d (%d from SDL, in pixels), desktop %dx%d at %d Hz: %s", n, from_sdl,
++                dw, dh, dhz, txt);
++        }
++        memcpy(hmodes, m, (size_t)n * sizeof *m);
++        nhmodes = n;
++    }
++    int n = nhmodes < max ? nhmodes : max;
++    for (int i = 0; i < n; i++) {
++        out[3 * i] = hmodes[i].w;
++        out[3 * i + 1] = hmodes[i].h;
++        out[3 * i + 2] = hmodes[i].hz;
++    }
++    pthread_mutex_unlock(&hmodes_lock);
++    return n;
++}
++
+ /* the window's size in pixels now (0 x 0 without one) */
+ void host_window_pixels(int *w, int *h)
+ {
+--- a/runtime/win32/win.h
++++ b/runtime/win32/win.h
+@@ -9,6 +9,10 @@
+ void host_window_title(const char *title);
+ void host_desktop_size(int *w, int *h);
+ void host_window_pixels(int *w, int *h);      /* the window's size now (presentation) */
++/* the display modes the program is told about (win.c): w, h, hz per mode in pixels, the desktop
++   mode among them; 0 without a screen */
++int host_display_modes(int *out, int max);
++int host_refresh_hz(void);
+ void host_pump(void);
+ void host_cursor_visible(int visible);
+ void host_message_box(const char *caption, const char *text);
+--- a/runtime/d3d9/d3d9.c
++++ b/runtime/d3d9/d3d9.c
+@@ -630,12 +630,33 @@
+     return none;
+ }
+ 
++/* (port/client/input) Otherwise the modes are the HOST's (win.c host_display_modes: the window's screen
++   in pixels, the desktop mode always among them, duplicates removed), not DXVK's: DXVK lists the first
++   screen SDL lists, in SDL's points, so on a scaled desktop or a second screen the program's list would
++   miss the screen it plays on. The desktop mode is never changed (a full-screen device is a window, pp_in),
++   so the list only has to say which sizes the program may render at. A format DXVK lists no modes for
++   gets none here either (DXVK's own count decides which formats are display formats). */
++static int host_modes(int *m, int max) { return host_display_modes(m, max); }
++
+ HOSTFN(sp_IDirect3D9_GetAdapterModeCount, 3)
+ {
+     if (fixed_modes(ARG(0)))
+         return ARG(1) == 0 && test_mode_format((D3DFORMAT)ARG(2)) ? NTEST_MODES : 0;
+     void *self = d3d_host(ARG(0));
+-    return (uint32_t)((UINT (*)(void *, UINT, D3DFORMAT))VT(self)[6])(self, (UINT)ARG(1), (D3DFORMAT)ARG(2));
++    UINT dx = ((UINT (*)(void *, UINT, D3DFORMAT))VT(self)[6])(self, (UINT)ARG(1), (D3DFORMAT)ARG(2));
++    int m[3 * 256];
++    int n = ARG(1) == 0 && dx ? host_modes(m, 256) : 0;
++    {
++        static uint32_t logged[8];
++        static int nlogged;
++        int seen = 0;
++        for (int i = 0; i < nlogged; i++) seen |= logged[i] == ARG(2);
++        if (!seen && nlogged < 8) {
++            logged[nlogged++] = ARG(2);
++            LOG(LOG_ALWAYS, "GetAdapterModeCount(%u, format %u): %d host modes (DXVK lists %u)", ARG(1), ARG(2), n, dx);
++        }
++    }
++    return n > 0 ? (uint32_t)n : dx;                /* (no host list: DXVK's) */
+ }
+ 
+ HOSTFN(sp_IDirect3D9_EnumAdapterModes, 5)
+@@ -648,6 +669,16 @@
+         return D3D_OK;
+     }
+     void *self = d3d_host(ARG(0));
++    UINT dx = ((UINT (*)(void *, UINT, D3DFORMAT))VT(self)[6])(self, (UINT)ARG(1), (D3DFORMAT)ARG(2));
++    int m[3 * 256];
++    int n = ARG(1) == 0 && dx ? host_modes(m, 256) : 0;
++    if (n > 0) {
++        if (ARG(3) >= (uint32_t)n || !ARG(4))
++            return D3DERR_INVALIDCALL;
++        D3DDISPLAYMODE dm = {(UINT)m[3 * ARG(3)], (UINT)m[3 * ARG(3) + 1], (UINT)m[3 * ARG(3) + 2], (D3DFORMAT)ARG(2)};
++        memcpy((void *)(uintptr_t)ARG(4), &dm, sizeof dm);
++        return D3D_OK;
++    }
+     uint32_t r = (uint32_t)((HRESULT (*)(void *, UINT, D3DFORMAT, UINT, D3DDISPLAYMODE *))VT(self)[7])(
+         self, (UINT)ARG(1), (D3DFORMAT)ARG(2), (UINT)ARG(3), (D3DDISPLAYMODE *)(uintptr_t)ARG(4));
+     if ((int32_t)r < 0 && r != 0x8876086au) LOG(LOG_D3D, "IDirect3D9::EnumAdapterModes -> %08x", r);
+@@ -739,6 +770,17 @@
+     uint32_t r = (uint32_t)((HRESULT (*)(void *, UINT, D3DDISPLAYMODE *))VT(self)[8])(self, (UINT)ARG(1),
+         (D3DDISPLAYMODE *)(uintptr_t)ARG(2));
+     if ((int32_t)r < 0 && r != 0x8876086au) LOG(LOG_D3D, "IDirect3D9::GetAdapterDisplayMode -> %08x", r);
++    /* (port/client/input) the desktop mode in pixels, the host's (as the mode list's) */
++    int dw = 0, dh = 0;
++    host_desktop_size(&dw, &dh);
++    if ((int32_t)r >= 0 && ARG(1) == 0 && ARG(2) && dw >= 320 && dh >= 240) {
++        D3DDISPLAYMODE *m = (D3DDISPLAYMODE *)(uintptr_t)ARG(2);
++        if (m->Width != (UINT)dw || m->Height != (UINT)dh)
++            LOG(LOG_D3D, "GetAdapterDisplayMode: DXVK says %ux%u, the host's desktop is %dx%d", m->Width, m->Height, dw, dh);
++        m->Width = (UINT)dw;
++        m->Height = (UINT)dh;
++        m->RefreshRate = (UINT)host_refresh_hz();
++    }
+     return r;
+ }
+ 

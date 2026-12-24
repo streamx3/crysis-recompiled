@@ -1,0 +1,204 @@
+runtime: the process stop of ExitProcess (diff 0019) now covers the threads of timeSetEvent (listed, stopped and counted as threads of the program; timeKillEvent does not wait for a stopped one) and the Direct3D 8/9 bridges' call macros (they count themselves into the runtime) [port/client/level: re-cut against the gfx toolkit, whose winmm.c had r0001/r0002: the thread ends with cpu_release then rt_thread_end; timeKillEvent joins as 0037 says and keeps r0002's detach for a timer killed by its own callback]
+diff -ruN A/runtime/d3d8/d3d8_bridge.h B/runtime/d3d8/d3d8_bridge.h
+--- A/runtime/d3d8/d3d8_bridge.h
++++ B/runtime/d3d8/d3d8_bridge.h
+@@ -19,15 +19,18 @@
+ extern int d3d_inventory;
+ void d3d_count(unsigned *slot, const char *name);
+ #define D3D_COUNT() do { static unsigned _slot; if (d3d_inventory) d3d_count(&_slot, __func__); } while (0)
++/* (rt_enter / rt_leave: the call counts itself into the runtime, so a process stop, ExitProcess, never
++   takes a thread inside it, holding the device lock or one of DXVK's or the C library's: runtime.h
++   "process stop") */
+ #undef HOSTFN
+ #define HOSTFN(fname, nargs) \
+     static uint32_t fname##_body(CPU *c); \
+-    void fname(CPU *c) { D3D_COUNT(); d3d_lock(); uint32_t _r = fname##_body(c); d3d_unlock(); api_return(c, _r, nargs); } \
++    void fname(CPU *c) { D3D_COUNT(); rt_enter(); d3d_lock(); uint32_t _r = fname##_body(c); d3d_unlock(); api_return(c, _r, nargs); rt_leave(); } \
+     static uint32_t fname##_body(CPU *c)
+ #undef METHOD
+ #define METHOD(fname, nargs) \
+     static uint32_t fname##_body(CPU *c); \
+-    static void fname(CPU *c) { D3D_COUNT(); d3d_lock(); uint32_t _r = fname##_body(c); d3d_unlock(); api_return(c, _r, nargs); } \
++    static void fname(CPU *c) { D3D_COUNT(); rt_enter(); d3d_lock(); uint32_t _r = fname##_body(c); d3d_unlock(); api_return(c, _r, nargs); rt_leave(); } \
+     static uint32_t fname##_body(CPU *c)
+ 
+ void *d3d_host(uint32_t guest);              /* the DXVK object behind a program object */
+diff -ruN A/runtime/d3d9/d3d9_bridge.h B/runtime/d3d9/d3d9_bridge.h
+--- A/runtime/d3d9/d3d9_bridge.h
++++ B/runtime/d3d9/d3d9_bridge.h
+@@ -20,15 +20,18 @@
+ void d3d_lock(void);
+ void d3d_unlock(void);
+ void d3d_present_done(void);                 /* frame_presented() outside the device lock */
++/* (rt_enter / rt_leave: the call counts itself into the runtime, so a process stop, ExitProcess, never
++   takes a thread inside it, holding the device lock or one of DXVK's or the C library's: runtime.h
++   "process stop". The lock is taken and given back inside the count.) */
+ #undef HOSTFN
+ #define HOSTFN(fname, nargs) \
+     static uint32_t fname##_body(CPU *c); \
+-    void fname(CPU *c) { d3d_lock(); uint32_t _r = fname##_body(c); d3d_unlock(); api_return(c, _r, nargs); } \
++    void fname(CPU *c) { rt_enter(); d3d_lock(); uint32_t _r = fname##_body(c); d3d_unlock(); api_return(c, _r, nargs); rt_leave(); } \
+     static uint32_t fname##_body(CPU *c)
+ #undef METHOD
+ #define METHOD(fname, nargs) \
+     static uint32_t fname##_body(CPU *c); \
+-    static void fname(CPU *c) { d3d_lock(); uint32_t _r = fname##_body(c); d3d_unlock(); api_return(c, _r, nargs); } \
++    static void fname(CPU *c) { rt_enter(); d3d_lock(); uint32_t _r = fname##_body(c); d3d_unlock(); api_return(c, _r, nargs); rt_leave(); } \
+     static uint32_t fname##_body(CPU *c)
+ 
+ /* the DXVK object behind a program object (inline, as com_host) */
+diff -ruN A/runtime/win32/runtime.h B/runtime/win32/runtime.h
+--- A/runtime/win32/runtime.h
++++ B/runtime/win32/runtime.h
+@@ -63,10 +63,11 @@
+    generated code reaches outside any HOSTFN: the fatal-error report and the crash handler (main.c
+    fatal, on_signal: they count in and end the process), icall's memory query before a call of
+    something that is no code, and eh_resume's log line (eh.c).
+-   Not covered: the Direct3D 8/9 bridges' own HOSTFN / METHOD (d3d8_bridge.h, d3d9_bridge.h) and the
+-   threads of timeSetEvent (winmm.c), which run the program's callbacks on host threads the stop does
+-   not know: a port that uses them and exits through ExitProcess with other threads alive has the
+-   watchdog only. */
++   The Direct3D 8/9 bridges' own HOSTFN / METHOD (d3d8_bridge.h, d3d9_bridge.h) count themselves in the
++   same way (the device lock is taken and given back inside the count, and no call into the program is
++   made under it). A host thread the runtime makes to run the program's code (winmm.c: a timer's
++   callbacks) is a thread of the program for the stop: rt_thread_start / rt_thread_begin / rt_thread_end
++   (sync.c). */
+ extern __thread int rt_depth;                   /* > 0: this thread runs host code for the program */
+ extern __thread volatile int rt_stop_pending;   /* it was asked to stop while rt_depth > 0 */
+ void rt_stop_park(void) __attribute__((noreturn));   /* the calling thread stops here for good */
+@@ -99,6 +100,10 @@
+ /* 1 on the thread that called ExitProcess once the other threads have been stopped (its
+    DLL_PROCESS_DETACH phase) */
+ int rt_exit_phase(void);
++/* a host thread of the runtime's own that runs the program's code (sync.c) */
++int rt_thread_start(CPU *cpu, void *(*fn)(void *), void *arg, pthread_t *pt);   /* 0: not started (a stop has begun) */
++void rt_thread_begin(void);                     /* first on that thread */
++void rt_thread_end(void);                       /* it ends by itself */
+ 
+ /* ------------------------------------------------------------------ calling conventions */
+ #define ARG(n) R32(c->esp + 4 + 4 * (n))
+diff -ruN A/runtime/win32/sync.c B/runtime/win32/sync.c
+--- A/runtime/win32/sync.c
++++ B/runtime/win32/sync.c
+@@ -764,6 +764,58 @@
+     pthread_attr_destroy(&at);
+ }
+ 
++/* A HOST THREAD THE RUNTIME MAKES TO RUN THE PROGRAM'S CODE (winmm.c: a multimedia timer's callbacks).
++   For the process stop it is a thread of the program like the others: listed here under klock with
++   its pthread_t (rt_thread_start; 0 once a stop has begun: a thread made during ExitProcess never
++   runs), it counts itself into the runtime when it begins (rt_thread_begin, first thing on the new
++   thread: it parks there if a stop has begun meanwhile) and is then stopped by the same rules; when it
++   ends by itself it says so (rt_thread_end). The mutexes it owns are abandoned at a stop, GetCurrentThread
++   names it. It has no handle, and DllMain is not told about it (as before). */
++int rt_thread_start(CPU *cpu, void *(*fn)(void *), void *arg, pthread_t *pt)
++{
++    Thread *t = calloc(1, sizeof *t);
++    t->cpu = cpu;
++    pthread_mutex_lock(&klock);
++    int ok = !__atomic_load_n(&rt_stopping, __ATOMIC_SEQ_CST) && pthread_create(&t->pt, NULL, fn, arg) == 0;
++    if (ok) {
++        t->all_next = all_threads;
++        all_threads = t;
++        *pt = t->pt;
++    }
++    pthread_mutex_unlock(&klock);
++    if (!ok)
++        free(t);
++    return ok;
++}
++
++void rt_thread_begin(void)
++{
++    pthread_mutex_lock(&klock);
++    Thread *t = all_threads;
++    while (t && !pthread_equal(t->pt, pthread_self()))
++        t = t->all_next;
++    pthread_mutex_unlock(&klock);
++    if (!t)
++        return;
++    thread_begins(t);
++    pthread_mutex_lock(&klock);
++    int stop = stop_wanted(t);
++    pthread_mutex_unlock(&klock);
++    if (stop)
++        rt_stop_park();
++}
++
++void rt_thread_end(void)
++{
++    Thread *t = rt_self;
++    if (!t)
++        return;
++    pthread_mutex_lock(&klock);
++    t->finished = 1;
++    kick();
++    pthread_mutex_unlock(&klock);
++}
++
+ /* Called on a host thread (the port's signal thread). Once a process stop has begun the event is
+    dropped: nothing of the program's state is touched from here after that (the check, the new
+    thread's stack and TEB, and its listing are all under klock, which the stop takes to begin). */
+diff -ruN A/runtime/win32/winmm.c B/runtime/win32/winmm.c
+--- A/runtime/win32/winmm.c
++++ B/runtime/win32/winmm.c
+@@ -23,6 +23,7 @@
+     double due;                          /* --test: next virtual time to fire */
+     volatile int stop;
+     pthread_t pt;
++    int started;                         /* its host thread exists (not in --test, not once a process stop began) */
+     CPU *cpu;
+ } Timer;
+ #define MAXT 16
+@@ -32,6 +33,7 @@
+ static void *timer_main(void *arg)
+ {
+     Timer *t = arg;
++    rt_thread_begin();                  /* (a thread of the program for the process stop: sync.c) */
+     set_current_cpu(t->cpu);
+     fpu_activate(t->cpu);
+     struct timespec next;
+@@ -39,7 +41,9 @@
+     for (;;) {
+         next.tv_nsec += (long)t->delay * 1000000L;
+         while (next.tv_nsec >= 1000000000L) { next.tv_sec++; next.tv_nsec -= 1000000000L; }
++        int d = rt_unlocked_begin();    /* (no lock held: a process stop takes the thread in its sleep) */
+         while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL) == EINTR) {}
++        rt_unlocked_end(d);
+         if (t->stop)
+             break;
+         guest_call(t->cpu, t->callback, 5, t->id, 0, t->user, 0, 0);
+@@ -62,6 +66,7 @@
+        (port/client/gfx r02: "no memory for a thread stack" at the 6,165th thread, 1.7 GB in regions). */
+     extern void cpu_release(CPU *c);
+     cpu_release(t->cpu);
++    rt_thread_end();
+     return NULL;
+ }
+ 
+@@ -90,7 +95,7 @@
+     LOG(LOG_THREAD, "timeSetEvent(%u ms, res %u, %08x, %x, %s) -> %u (thread %d)", ARG(0), ARG(1),
+         t->callback, t->user, t->periodic ? "periodic" : "once", t->id, t->cpu->thread_index);
+     if (!deterministic)
+-        pthread_create(&t->pt, NULL, timer_main, t);
++        t->started = rt_thread_start(t->cpu, timer_main, t, &t->pt);
+     return t->id;
+ }
+ 
+@@ -126,9 +131,14 @@
+     pthread_mutex_unlock(&tlock);
+     if (!t) return 97;                  /* MMSYSERR_INVALPARAM */
+     t->stop = 1;
+-    if (!deterministic && !pthread_equal(t->pt, pthread_self()))
++    /* (its thread ends at its next tick: waited for, holding no lock. Not during the process's exit:
++       the timer's thread was stopped with the others then, as Windows terminated it) */
++    if (t->started && !pthread_equal(t->pt, pthread_self()) && !rt_exit_phase()) {
++        int d = rt_unlocked_begin();
+         pthread_join(t->pt, NULL);
+-    else if (!deterministic)
++        rt_unlocked_end(d);
++    }
++    else if (t->started && pthread_equal(t->pt, pthread_self()))
+         /* the timer's own callback killed it: nobody will join this thread, so it must not stay joinable, or
+            its host stack (8 MB of address space, its touched pages resident) outlives it (port/client/gfx r05:
+            Crysis' CRI code does this ~60 times a second; VmSize grew 0.5 GB/s, VmRSS 0.55 MB/s) */

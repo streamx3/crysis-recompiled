@@ -1,0 +1,112 @@
+bridge: lock traffic counters (measurement only): texture and buffer locks, bytes read back from DXVK and written to it, guest bytes held by buffer copies; d3d9_lock_stats() for a port's log
+--- a/runtime/d3d9/d3d9.c
++++ b/runtime/d3d9/d3d9.c
+@@ -168,13 +168,26 @@
+     watcher_release(w);                  /* DXVK holds the only reference now */
+ }
+ 
++/* LOCK TRAFFIC COUNTERS (measurement only, port/client/level): locks, bytes read back from DXVK into the program's copy,
++   bytes copied from the program's copy to DXVK at unlock, and the guest bytes the buffer copies hold; read by a port
++   (d3d9_lock_stats) for its log. Relaxed atomic adds; they change nothing the program sees. */
++enum { LS_TEX_LOCKS, LS_TEX_DISCARD, LS_TEX_READONLY, LS_TEX_READ, LS_TEX_WRITTEN, LS_TEX_RECT_BYTES,
++       LS_BUF_LOCKS, LS_BUF_READ, LS_BUF_WRITTEN, LS_BUF_SHADOW, LS_BUF_SHADOWS, LS_N };
++static uint64_t lock_stat[LS_N];
++#define LSTAT(i, v) __atomic_fetch_add(&lock_stat[i], (uint64_t)(v), __ATOMIC_RELAXED)
++void d3d9_lock_stats(uint64_t *out, int n)
++{
++    for (int i = 0; i < n && i < LS_N; i++)
++        out[i] = __atomic_load_n(&lock_stat[i], __ATOMIC_RELAXED);
++}
++
+ /* under dlock: the entry goes (released, destroyed, or found dead) */
+ static void ent_free_locked(Ent *e)
+ {
+     ent_del(e);
+     LOG(LOG_D3D, "%s %08x gone", d3d_classes[e->kind].iface, e->guest);
+     kept_drop_locked(e->host);           /* (a texture's kept lock copies: PORT_D3D9_KEEP_LOCK_COPIES) */
+-    if (e->shadow) gfree(e->shadow);
++    if (e->shadow) { gfree(e->shadow); LSTAT(LS_BUF_SHADOW, -(uint64_t)e->size); LSTAT(LS_BUF_SHADOWS, (uint64_t)-1); }
+     W32(e->guest, 0);                    /* a use after it finds no vtable */
+     free(e);
+ }
+@@ -1322,6 +1335,7 @@
+         memcpy(&e->size, desc + desc_index_size, 4);
+         e->shadow = galloc(e->size + 16);
+         memset(gptr(e->shadow), 0, e->size);
++        LSTAT(LS_BUF_SHADOW, e->size); LSTAT(LS_BUF_SHADOWS, 1);
+         if (alt_renderer)               /* (the port's renderer's host copy: this one, etm-native's vk_d3d9.c) */
+             port_d3d9_buffer_host(self, gptr(e->shadow));
+     }
+@@ -1333,8 +1347,11 @@
+         W32(ARG(3), 0);
+         return r;
+     }
+-    if ((flags & D3DLOCK_READONLY) && hp != gptr(e->shadow + off))   /* (a port's renderer: the same bytes) */
++    LSTAT(LS_BUF_LOCKS, 1);
++    if ((flags & D3DLOCK_READONLY) && hp != gptr(e->shadow + off)) {  /* (a port's renderer: the same bytes) */
+         host_read(gptr(e->shadow + off), hp, len);
++        LSTAT(LS_BUF_READ, len);
++    }
+     if (e->nlocks < 4)
+         e->locks[e->nlocks] = (typeof(e->locks[0])){off, (flags & D3DLOCK_READONLY) ? 0 : len, hp};
+     e->nlocks++;
+@@ -1349,8 +1366,10 @@
+     if (e && e->nlocks > 0) {
+         e->nlocks--;
+         if (e->nlocks < 4 && e->locks[e->nlocks].len) {
+-            if (e->locks[e->nlocks].hp != gptr(e->shadow + e->locks[e->nlocks].off))
++            if (e->locks[e->nlocks].hp != gptr(e->shadow + e->locks[e->nlocks].off)) {
+                 memcpy(e->locks[e->nlocks].hp, gptr(e->shadow + e->locks[e->nlocks].off), e->locks[e->nlocks].len);
++                LSTAT(LS_BUF_WRITTEN, e->locks[e->nlocks].len);
++            }
+             if (draw_hashing)
+                 draw_hash_bytes(gptr(e->shadow + e->locks[e->nlocks].off), e->locks[e->nlocks].len);
+             if (dev_recording)
+@@ -1477,10 +1496,20 @@
+             if (k->host == self && k->sub == sub && k->bytes == bytes) { sh = k->shadow; break; }
+         pthread_mutex_unlock(&dlock);
+     }
++    LSTAT(LS_TEX_LOCKS, 1);
++    if (flags & D3DLOCK_DISCARD) LSTAT(LS_TEX_DISCARD, 1);
++    if (flags & D3DLOCK_READONLY) LSTAT(LS_TEX_READONLY, 1);
++    if (rect) {
++        int bl; int bp = fmt_info(d->Format, &bl);
++        LSTAT(LS_TEX_RECT_BYTES, (uint64_t)((R32(rect + 8) - R32(rect) + bl - 1) / bl) * bp * ((R32(rect + 12) - R32(rect + 4) + bl - 1) / bl));
++    } else
++        LSTAT(LS_TEX_RECT_BYTES, bytes);
+     if (!sh) {
+         sh = galloc(bytes + 16);
+-        if (!(flags & D3DLOCK_DISCARD))
++        if (!(flags & D3DLOCK_DISCARD)) {
+             host_read(gptr(sh), hl.pBits, bytes);
++            LSTAT(LS_TEX_READ, bytes);
++        }
+         if (keep) {
+             Kept *k = malloc(sizeof *k);
+             *k = (Kept){NULL, self, sub, sh, bytes};
+@@ -1525,8 +1554,10 @@
+             LOG(LOG_ALWAYS, "unlock %p sub %u: %u bytes, %u nonzero dwords", self, sub, k->bytes, nz);
+         }
+     }
+-    if (!k->readonly)
++    if (!k->readonly) {
+         memcpy(k->hp, gptr(k->shadow), k->bytes);
++        LSTAT(LS_TEX_WRITTEN, k->bytes);
++    }
+     if (!k->keep)
+         gfree(k->shadow);
+     free(k);
+@@ -1605,8 +1636,12 @@
+     int block, bpb = fmt_info(d->Format, &block);
+     uint32_t bytes = (uint32_t)hb.SlicePitch * d->Depth;
+     uint32_t sh = galloc(bytes + 16);
+-    if (!(flags & D3DLOCK_DISCARD))
++    LSTAT(LS_TEX_LOCKS, 1);
++    LSTAT(LS_TEX_RECT_BYTES, bytes);
++    if (!(flags & D3DLOCK_DISCARD)) {
+         host_read(gptr(sh), hb.pBits, bytes);
++        LSTAT(LS_TEX_READ, bytes);
++    }
+     uint32_t off = 0;
+     if (box)
+         off = R32(box + 16) * (uint32_t)hb.SlicePitch + (R32(box + 4) / block) * (uint32_t)hb.RowPitch +

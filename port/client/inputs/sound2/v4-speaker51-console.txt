@@ -1,0 +1,27 @@
+# sound2 V4: the game's own speaker setting at run time, by its console: s_SpeakerConfig 5 (5Point1), then the sound
+# switched off and on again (s_SoundEnable 0 / 1) in case the device is only rebuilt then; pictures of the console.
+wait 14
+move 640 400
+wait 0.5
+key Grave
+wait 1.5
+type s_SpeakerConfig
+key Return
+wait 0.5
+type s_SpeakerConfig 5
+key Return
+wait 4
+type s_SpeakerConfig
+key Return
+wait 1
+shot v4-console-after-set
+type s_SoundEnable 0
+key Return
+wait 3
+type s_SoundEnable 1
+key Return
+wait 5
+shot v4-console-after-toggle
+key Grave
+wait 30
+shot v4-menu-later

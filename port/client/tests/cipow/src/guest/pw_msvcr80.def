@@ -1,0 +1,5 @@
+LIBRARY msvcr80.dll
+EXPORTS
+_CIpow
+__setusermatherr
+_errno

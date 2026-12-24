@@ -1,0 +1,90 @@
+# port/client/merged: res-3840.txt with 'frames 3' before every click, key and type (input must not fall into the frames frozen while a 3840x2160 picture is written)
+# I3: fresh configuration (1024x768 full screen) -> OPTIONS > SYSTEM SETTINGS > GRAPHICS > VIDEO MODE; the list
+# (top, middle, end); the last entry (the display's own size) selected, APPLY, YES, keep it (YES), then the console's
+# "quit" so the game writes game.cfg. Coordinates: back-buffer pixels (1024x768 until the reset, then the new size).
+until_frames 400
+wait 3
+shot 60-menu-fresh-config
+wait 1
+move 119 520
+wait 1
+frames 3
+click
+wait 3
+move 230 366
+wait 1
+frames 3
+click
+wait 3
+move 783 212
+wait 1
+frames 3
+click
+wait 3
+shot 61-graphics-tab
+wait 1
+move 795 274
+wait 1
+frames 3
+click
+wait 2
+shot 62-list-top
+wait 1
+move 877 297
+wait 0.5
+down
+wait 0.3
+move 877 470 20
+wait 0.3
+up
+wait 1
+shot 63-list-middle
+wait 1
+move 877 470
+down
+wait 0.3
+move 877 660 20
+wait 0.3
+up
+wait 1
+shot 64-list-end
+wait 1
+move 740 631
+wait 1
+frames 3
+click
+wait 2
+shot 65-selected
+wait 1
+move 767 600
+wait 1
+frames 3
+click
+wait 3
+shot 66-are-you-sure
+wait 1
+move 395 420
+wait 1
+frames 3
+click
+frames 10
+wait 4
+shot 67-keep-resolution-dialog
+wait 1
+move 1589 1181
+wait 1
+frames 3
+click
+wait 3
+shot 68-kept
+wait 1
+frames 3
+key Grave
+wait 1.5
+frames 3
+type quit
+wait 0.5
+shot 69-console-quit
+wait 1
+frames 3
+key Return

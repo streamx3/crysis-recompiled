@@ -1,0 +1,17 @@
+Reason: a timeSetEvent thread never gave back its guest stack, TEB and TLS when it ended, so one-shot timers armed ~60 times a second ran the program out of address space (FATAL: no memory for a thread stack).
+--- a/runtime/win32/winmm.c
++++ b/runtime/win32/winmm.c
+@@ -55,6 +55,13 @@
+         pthread_mutex_unlock(&tlock);
+         if (mine) pthread_detach(pthread_self());   /* (timeKillEvent no longer finds it to join) */
+     }
++    /* the timer's thread ends here (a one-shot that fired, or a timer timeKillEvent stopped): its guest stack, TEB
++       and TLS blocks go to the next thread made with that stack size, as a finished thread's do (cpu_release,
++       main.c). They were never given back: a game arming a one-shot timer ~60 times a second (Crysis' CRI video
++       code, CryRenderD3D9 0x381cf970) used up the address space with 256 KB stacks in under two minutes
++       (port/client/gfx r02: "no memory for a thread stack" at the 6,165th thread, 1.7 GB in regions). */
++    extern void cpu_release(CPU *c);
++    cpu_release(t->cpu);
+     return NULL;
+ }
+ 

@@ -1,0 +1,3 @@
+until_frames 400
+wait 3
+shot look
