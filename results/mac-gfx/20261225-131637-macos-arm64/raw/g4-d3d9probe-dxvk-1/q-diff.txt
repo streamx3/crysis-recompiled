@@ -1,0 +1,136 @@
+57c57
+< Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt GRGB -> ok
+---
+> Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt GRGB -> no
+63c63
+< Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt RGBG -> ok
+---
+> Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt RGBG -> no
+147c147
+< Q CHECKMS fmt A16B16G16R16F windowed 1 ms 16 -> ok
+---
+> Q CHECKMS fmt A16B16G16R16F windowed 1 ms 16 -> no
+154c154
+< Q CHECKMS fmt A16B16G16R16F windowed 1 ms 8 -> ok
+---
+> Q CHECKMS fmt A16B16G16R16F windowed 1 ms 8 -> no
+164c164
+< Q CHECKMS fmt A1R5G5B5 windowed 1 ms 16 -> ok
+---
+> Q CHECKMS fmt A1R5G5B5 windowed 1 ms 16 -> no
+171c171
+< Q CHECKMS fmt A1R5G5B5 windowed 1 ms 8 -> ok
+---
+> Q CHECKMS fmt A1R5G5B5 windowed 1 ms 8 -> no
+181c181
+< Q CHECKMS fmt A2R10G10B10 windowed 0 ms 16 -> ok
+---
+> Q CHECKMS fmt A2R10G10B10 windowed 0 ms 16 -> no
+188c188
+< Q CHECKMS fmt A2R10G10B10 windowed 0 ms 8 -> ok
+---
+> Q CHECKMS fmt A2R10G10B10 windowed 0 ms 8 -> no
+198c198
+< Q CHECKMS fmt A8R8G8B8 windowed 0 ms 16 -> ok
+---
+> Q CHECKMS fmt A8R8G8B8 windowed 0 ms 16 -> no
+205c205
+< Q CHECKMS fmt A8R8G8B8 windowed 0 ms 8 -> ok
+---
+> Q CHECKMS fmt A8R8G8B8 windowed 0 ms 8 -> no
+215c215
+< Q CHECKMS fmt A8R8G8B8 windowed 1 ms 16 -> ok
+---
+> Q CHECKMS fmt A8R8G8B8 windowed 1 ms 16 -> no
+222c222
+< Q CHECKMS fmt A8R8G8B8 windowed 1 ms 8 -> ok
+---
+> Q CHECKMS fmt A8R8G8B8 windowed 1 ms 8 -> no
+232c232
+< Q CHECKMS fmt D16 windowed 0 ms 16 -> ok
+---
+> Q CHECKMS fmt D16 windowed 0 ms 16 -> no
+239c239
+< Q CHECKMS fmt D16 windowed 0 ms 8 -> ok
+---
+> Q CHECKMS fmt D16 windowed 0 ms 8 -> no
+249c249
+< Q CHECKMS fmt D16 windowed 1 ms 16 -> ok
+---
+> Q CHECKMS fmt D16 windowed 1 ms 16 -> no
+256c256
+< Q CHECKMS fmt D16 windowed 1 ms 8 -> ok
+---
+> Q CHECKMS fmt D16 windowed 1 ms 8 -> no
+266c266
+< Q CHECKMS fmt D24S8 windowed 0 ms 16 -> ok
+---
+> Q CHECKMS fmt D24S8 windowed 0 ms 16 -> no
+273c273
+< Q CHECKMS fmt D24S8 windowed 0 ms 8 -> ok
+---
+> Q CHECKMS fmt D24S8 windowed 0 ms 8 -> no
+283c283
+< Q CHECKMS fmt D24S8 windowed 1 ms 16 -> ok
+---
+> Q CHECKMS fmt D24S8 windowed 1 ms 16 -> no
+290c290
+< Q CHECKMS fmt D24S8 windowed 1 ms 8 -> ok
+---
+> Q CHECKMS fmt D24S8 windowed 1 ms 8 -> no
+300c300
+< Q CHECKMS fmt D24X8 windowed 0 ms 16 -> ok
+---
+> Q CHECKMS fmt D24X8 windowed 0 ms 16 -> no
+307c307
+< Q CHECKMS fmt D24X8 windowed 0 ms 8 -> ok
+---
+> Q CHECKMS fmt D24X8 windowed 0 ms 8 -> no
+317c317
+< Q CHECKMS fmt D24X8 windowed 1 ms 16 -> ok
+---
+> Q CHECKMS fmt D24X8 windowed 1 ms 16 -> no
+324c324
+< Q CHECKMS fmt D24X8 windowed 1 ms 8 -> ok
+---
+> Q CHECKMS fmt D24X8 windowed 1 ms 8 -> no
+334c334
+< Q CHECKMS fmt G16R16F windowed 1 ms 16 -> ok
+---
+> Q CHECKMS fmt G16R16F windowed 1 ms 16 -> no
+341c341
+< Q CHECKMS fmt G16R16F windowed 1 ms 8 -> ok
+---
+> Q CHECKMS fmt G16R16F windowed 1 ms 8 -> no
+351c351
+< Q CHECKMS fmt R5G6B5 windowed 1 ms 16 -> ok
+---
+> Q CHECKMS fmt R5G6B5 windowed 1 ms 16 -> no
+358c358
+< Q CHECKMS fmt R5G6B5 windowed 1 ms 8 -> ok
+---
+> Q CHECKMS fmt R5G6B5 windowed 1 ms 8 -> no
+368c368
+< Q CHECKMS fmt X1R5G5B5 windowed 1 ms 16 -> ok
+---
+> Q CHECKMS fmt X1R5G5B5 windowed 1 ms 16 -> no
+375c375
+< Q CHECKMS fmt X1R5G5B5 windowed 1 ms 8 -> ok
+---
+> Q CHECKMS fmt X1R5G5B5 windowed 1 ms 8 -> no
+385c385
+< Q CHECKMS fmt X8R8G8B8 windowed 0 ms 16 -> ok
+---
+> Q CHECKMS fmt X8R8G8B8 windowed 0 ms 16 -> no
+392c392
+< Q CHECKMS fmt X8R8G8B8 windowed 0 ms 8 -> ok
+---
+> Q CHECKMS fmt X8R8G8B8 windowed 0 ms 8 -> no
+402c402
+< Q CHECKMS fmt X8R8G8B8 windowed 1 ms 16 -> ok
+---
+> Q CHECKMS fmt X8R8G8B8 windowed 1 ms 16 -> no
+409c409
+< Q CHECKMS fmt X8R8G8B8 windowed 1 ms 8 -> ok
+---
+> Q CHECKMS fmt X8R8G8B8 windowed 1 ms 8 -> no

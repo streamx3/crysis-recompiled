@@ -8,11 +8,10 @@ on Metal, inside an **x86-64 process under Rosetta 2** (the only route the earli
 It uses no game code, no game data and no toolkit code. Every shader is written by hand in the source, every
 texture is made by the program.
 
-**Everything under macOS is untested.** The programs were built and run on Linux x86-64 (an Intel Meteor Lake GPU
-with Mesa, DXVK 3.1.1 native, SDL3 3.4.22); their outputs there are in `reference/`. The scripts for the Mac
-(`build-mac.sh`, `run-mac.sh`, `common.sh`) were only checked on Linux for syntax and, with stand-in tools, for
-their logic. Expect the first Mac run to find faults in the probe itself; every step records its failure and the
-next step still runs.
+**First run on a Mac: 2026-12-25** (M1 Pro, macOS 27.3): `docs/experiments/2026-12-mac-gfx.md`. Everything built,
+and the KosmicKrisp route passed with a hidden window after one more DXVK patch (0008). The programs were first built
+and run on Linux x86-64 (an Intel Meteor Lake GPU with Mesa, DXVK 3.1.1 native, SDL3 3.4.22); their outputs there are
+in `reference/`. Every step of the Mac scripts records its failure and the next step still runs.
 
 ## The parts
 
@@ -24,8 +23,9 @@ next step still runs.
 | P1b the game's process shape | `lrhost.c` | The same vkcaps and d3d9probe, built as a library with `lr_main` and run by a small stub that owns 0x00010000-0x7FFFFFFF before any other code runs (the recipe of the second Mac test: a zero-fill segment on macOS; a `PROT_NONE` reservation on Linux). Does the driver, Metal, AppKit and the rest still work with the low 2 GB taken, and does anything land in that range? It prints the regions it finds there, the regions between 2 and 4 GB, and the signals that have a handler, at entry, after the device, after the frames and at the end. |
 | P4 scripts | `build-linux.sh`, `build-mac.sh`, `run-mac.sh`, `common.sh` | Build and run everything; on the Mac, write `results/mac-gfx/<stamp>-macos-arm64/` with `summary.md` first and every raw output in `raw/`, scrubbed of private details the same way as `scripts/mac/mac-test.sh`. |
 
-`dxvk-patches/` holds 7 small changes to DXVK 3.1.1 that a macOS build needs (they apply cleanly to v3.1.1; not
-compiled anywhere yet): the `__unix__` gate of the dlopen shims, `<cstddef>`, no GNU `--version-script` on macOS,
+`dxvk-patches/` holds 8 small changes to DXVK 3.1.1 that a macOS build needs (they apply cleanly to v3.1.1 and
+compile for x86-64 with Apple clang 21): the `__unix__` gate of the dlopen shims, `<cstddef>`, no GNU
+`--version-script` on macOS, no layer query when a driver has no such function,
 `uint64_t` in the binding mask, `getExePath` and the thread name on macOS, a macOS way to find the Vulkan library
 (a library named by `DXVK_NATIVE_VULKAN_LIBRARY`, then a `vkGetInstanceProcAddr` already in the process, then the
 dylib names), and `fillModeNonSolid` made optional with a solid fallback (KosmicKrisp lacks it in the two source states read,
@@ -126,8 +126,10 @@ Device identifiers (UUIDs) are removed from these files and from the Mac results
 
 ## Where the DXVK diffs come from
 
-The seven diffs in `dxvk-patches/` were written for this probe against DXVK 3.1.1 and have not been compiled on
-macOS. The faults they address were reported, and fixes for them proposed, in DXVK's own pull requests 5962 (build
+The first seven diffs in `dxvk-patches/` were written on Linux for this probe against DXVK 3.1.1. The eighth was
+written on the Mac: with a driver loaded directly, DXVK called `vkEnumerateInstanceLayerProperties`, for which
+KosmicKrisp returns NULL, and crashed. The faults the first seven address were reported, and fixes for them proposed,
+in DXVK's own pull requests 5962 (build
 fixes), 6000 (executable path and Vulkan library names; merged after 3.1.1) and 5824 (thread name form, optional
 `fillModeNonSolid` with a solid fallback). `docs/mac/graphics-route.md`, section 1.5, lists each fault with its
 file and line.

@@ -1,0 +1,219 @@
+DEVICE=Apple M1 Pro (Vulkan 1.3.357)
+REQ PASS api:1.3 value=1.3.357 at=dxvk_instance.h:12 use=common
+REQ PASS queue:graphics value=0 at=dxvk_device_info.cpp:753 use=common
+REQ PASS limit:core.limits.maxPushConstantsSize>=256 value=4096 at=dxvk_device_info.cpp:767,dxvk_limits.h:22 use=common
+REQ PASS feat:core.depthBiasClamp value=1 at=dxvk_device_info.cpp:826 use=common
+OPT no  feat:core.depthBounds value=0 at=dxvk_device_info.cpp:827
+REQ PASS feat:core.depthClamp value=1 at=dxvk_device_info.cpp:828 use=common
+OPT yes feat:core.drawIndirectFirstInstance value=1 at=dxvk_device_info.cpp:829
+REQ PASS feat:core.dualSrcBlend value=1 at=dxvk_device_info.cpp:830 use=notd3d9
+REQ PASS feat:core.fillModeNonSolid value=1 at=dxvk_device_info.cpp:831 use=wire
+REQ PASS feat:core.fragmentStoresAndAtomics value=1 at=dxvk_device_info.cpp:832 use=common
+REQ PASS feat:core.fullDrawIndexUint32 value=1 at=dxvk_device_info.cpp:833 use=common
+REQ FAIL feat:core.geometryShader value=0 at=dxvk_device_info.cpp:834 use=swvp
+REQ PASS feat:core.imageCubeArray value=1 at=dxvk_device_info.cpp:835 use=common
+REQ PASS feat:core.independentBlend value=1 at=dxvk_device_info.cpp:836 use=common
+OPT yes feat:core.largePoints value=1 at=dxvk_device_info.cpp:837
+OPT no  feat:core.logicOp value=0 at=dxvk_device_info.cpp:838
+REQ PASS feat:core.multiDrawIndirect value=1 at=dxvk_device_info.cpp:839 use=notd3d9
+REQ PASS feat:core.multiViewport value=1 at=dxvk_device_info.cpp:840 use=notd3d9
+REQ PASS feat:core.occlusionQueryPrecise value=1 at=dxvk_device_info.cpp:841 use=game
+OPT no  feat:core.pipelineStatisticsQuery value=0 at=dxvk_device_info.cpp:842
+REQ PASS feat:core.robustBufferAccess value=1 at=dxvk_device_info.cpp:843 use=common
+REQ PASS feat:core.sampleRateShading value=1 at=dxvk_device_info.cpp:844 use=common
+REQ PASS feat:core.samplerAnisotropy value=1 at=dxvk_device_info.cpp:845 use=game
+REQ PASS feat:core.shaderClipDistance value=1 at=dxvk_device_info.cpp:846 use=clip
+REQ FAIL feat:core.shaderCullDistance value=0 at=dxvk_device_info.cpp:847 use=notd3d9
+OPT no  feat:core.shaderFloat64 value=0 at=dxvk_device_info.cpp:848
+REQ PASS feat:core.shaderImageGatherExtended value=1 at=dxvk_device_info.cpp:849 use=common
+REQ PASS feat:core.shaderInt16 value=1 at=dxvk_device_info.cpp:850 use=common
+REQ PASS feat:core.shaderInt64 value=1 at=dxvk_device_info.cpp:851 use=notd3d9
+OPT yes feat:core.shaderUniformBufferArrayDynamicIndexing value=1 at=dxvk_device_info.cpp:852
+REQ PASS feat:core.shaderSampledImageArrayDynamicIndexing value=1 at=dxvk_device_info.cpp:853 use=common
+OPT yes feat:core.shaderStorageBufferArrayDynamicIndexing value=1 at=dxvk_device_info.cpp:854
+OPT yes feat:core.shaderStorageImageArrayDynamicIndexing value=1 at=dxvk_device_info.cpp:855
+OPT no  feat:core.sparseBinding value=0 at=dxvk_device_info.cpp:856
+OPT no  feat:core.sparseResidencyBuffer value=0 at=dxvk_device_info.cpp:857
+OPT no  feat:core.sparseResidencyImage2D value=0 at=dxvk_device_info.cpp:858
+OPT no  feat:core.sparseResidencyImage3D value=0 at=dxvk_device_info.cpp:859
+OPT no  feat:core.sparseResidency2Samples value=0 at=dxvk_device_info.cpp:860
+OPT no  feat:core.sparseResidency4Samples value=0 at=dxvk_device_info.cpp:861
+OPT no  feat:core.sparseResidency8Samples value=0 at=dxvk_device_info.cpp:862
+OPT no  feat:core.sparseResidency16Samples value=0 at=dxvk_device_info.cpp:863
+OPT no  feat:core.sparseResidencyAliased value=0 at=dxvk_device_info.cpp:864
+OPT no  feat:core.shaderResourceResidency value=0 at=dxvk_device_info.cpp:865
+OPT yes feat:core.shaderResourceMinLod value=1 at=dxvk_device_info.cpp:866
+OPT yes feat:core.tessellationShader value=1 at=dxvk_device_info.cpp:867
+REQ PASS feat:core.textureCompressionBC value=1 at=dxvk_device_info.cpp:868 use=game
+OPT no  feat:core.variableMultisampleRate value=0 at=dxvk_device_info.cpp:869
+OPT yes feat:core.vertexPipelineStoresAndAtomics value=1 at=dxvk_device_info.cpp:870
+OPT no  feat:core.wideLines value=0 at=dxvk_device_info.cpp:871
+REQ PASS feat:vk11.shaderDrawParameters value=1 at=dxvk_device_info.cpp:873 use=common
+REQ PASS feat:vk11.storageBuffer16BitAccess value=1 at=dxvk_device_info.cpp:874 use=common
+OPT yes feat:vk11.storagePushConstant16 value=1 at=dxvk_device_info.cpp:875
+REQ PASS feat:vk12.bufferDeviceAddress value=1 at=dxvk_device_info.cpp:877 use=common
+REQ PASS feat:vk12.descriptorIndexing value=1 at=dxvk_device_info.cpp:878 use=common
+REQ PASS feat:vk12.storageBuffer8BitAccess value=1 at=dxvk_device_info.cpp:879 use=common
+OPT yes feat:vk12.storagePushConstant8 value=1 at=dxvk_device_info.cpp:880
+OPT yes feat:vk12.shaderUniformTexelBufferArrayDynamicIndexing value=1 at=dxvk_device_info.cpp:881
+OPT yes feat:vk12.shaderStorageTexelBufferArrayDynamicIndexing value=1 at=dxvk_device_info.cpp:882
+OPT yes feat:vk12.shaderUniformBufferArrayNonUniformIndexing value=1 at=dxvk_device_info.cpp:883
+OPT yes feat:vk12.shaderSampledImageArrayNonUniformIndexing value=1 at=dxvk_device_info.cpp:884
+OPT yes feat:vk12.shaderStorageBufferArrayNonUniformIndexing value=1 at=dxvk_device_info.cpp:885
+OPT yes feat:vk12.shaderStorageImageArrayNonUniformIndexing value=1 at=dxvk_device_info.cpp:886
+OPT yes feat:vk12.shaderUniformTexelBufferArrayNonUniformIndexing value=1 at=dxvk_device_info.cpp:887
+OPT yes feat:vk12.shaderStorageTexelBufferArrayNonUniformIndexing value=1 at=dxvk_device_info.cpp:888
+REQ PASS feat:vk12.descriptorBindingSampledImageUpdateAfterBind value=1 at=dxvk_device_info.cpp:889 use=common
+REQ PASS feat:vk12.descriptorBindingUpdateUnusedWhilePending value=1 at=dxvk_device_info.cpp:890 use=common
+REQ PASS feat:vk12.descriptorBindingPartiallyBound value=1 at=dxvk_device_info.cpp:891 use=common
+OPT no  feat:vk12.drawIndirectCount value=0 at=dxvk_device_info.cpp:892
+REQ PASS feat:vk12.hostQueryReset value=1 at=dxvk_device_info.cpp:893 use=common
+REQ PASS feat:vk12.runtimeDescriptorArray value=1 at=dxvk_device_info.cpp:894 use=common
+OPT no  feat:vk12.samplerFilterMinmax value=0 at=dxvk_device_info.cpp:895
+REQ PASS feat:vk12.samplerMirrorClampToEdge value=1 at=dxvk_device_info.cpp:896 use=common
+REQ PASS feat:vk12.scalarBlockLayout value=1 at=dxvk_device_info.cpp:897 use=common
+OPT yes feat:vk12.shaderFloat16 value=1 at=dxvk_device_info.cpp:898
+REQ PASS feat:vk12.shaderInt8 value=1 at=dxvk_device_info.cpp:899 use=common
+OPT yes feat:vk12.shaderOutputViewportIndex value=1 at=dxvk_device_info.cpp:900
+OPT yes feat:vk12.shaderOutputLayer value=1 at=dxvk_device_info.cpp:901
+REQ PASS feat:vk12.timelineSemaphore value=1 at=dxvk_device_info.cpp:902 use=common
+REQ PASS feat:vk12.uniformBufferStandardLayout value=1 at=dxvk_device_info.cpp:903 use=common
+REQ PASS feat:vk12.vulkanMemoryModel value=1 at=dxvk_device_info.cpp:904 use=common
+REQ PASS feat:vk13.inlineUniformBlock value=1 at=dxvk_device_info.cpp:906 use=common
+REQ PASS feat:vk13.computeFullSubgroups value=1 at=dxvk_device_info.cpp:907 use=common
+REQ PASS feat:vk13.dynamicRendering value=1 at=dxvk_device_info.cpp:908 use=common
+REQ PASS feat:vk13.maintenance4 value=1 at=dxvk_device_info.cpp:909 use=common
+OPT yes feat:vk13.robustImageAccess value=1 at=dxvk_device_info.cpp:910
+OPT yes feat:vk13.pipelineCreationCacheControl value=1 at=dxvk_device_info.cpp:911
+REQ PASS feat:vk13.shaderDemoteToHelperInvocation value=1 at=dxvk_device_info.cpp:912 use=common
+REQ PASS feat:vk13.shaderZeroInitializeWorkgroupMemory value=1 at=dxvk_device_info.cpp:913 use=common
+REQ PASS feat:vk13.subgroupSizeControl value=1 at=dxvk_device_info.cpp:914 use=common
+REQ PASS feat:vk13.synchronization2 value=1 at=dxvk_device_info.cpp:915 use=common
+OPT no  ext:VK_EXT_attachment_feedback_loop_layout value=not listed at=dxvk_device_info.cpp:918
+OPT no  feat:VK_EXT_attachment_feedback_loop_layout.attachmentFeedbackLoopLayout value=extension not listed at=dxvk_device_info.cpp:918
+OPT no  ext:VK_EXT_border_color_swizzle value=not listed at=dxvk_device_info.cpp:921
+OPT no  feat:VK_EXT_border_color_swizzle.borderColorSwizzle value=extension not listed at=dxvk_device_info.cpp:921
+OPT no  feat:VK_EXT_border_color_swizzle.borderColorSwizzleFromImage value=extension not listed at=dxvk_device_info.cpp:922
+OPT no  ext:VK_EXT_conservative_rasterization value=not listed at=dxvk_device_info.cpp:925
+OPT no  ext:VK_EXT_custom_border_color value=not listed at=dxvk_device_info.cpp:928
+OPT no  feat:VK_EXT_custom_border_color.customBorderColors value=extension not listed at=dxvk_device_info.cpp:928
+OPT no  feat:VK_EXT_custom_border_color.customBorderColorWithoutFormat value=extension not listed at=dxvk_device_info.cpp:929
+REQ FAIL ext:VK_EXT_depth_clip_enable value=not listed at=dxvk_device_info.cpp:932 use=common
+REQ FAIL feat:VK_EXT_depth_clip_enable.depthClipEnable value=extension not listed at=dxvk_device_info.cpp:932 use=common
+OPT no  ext:VK_EXT_depth_bias_control value=not listed at=dxvk_device_info.cpp:935
+OPT no  feat:VK_EXT_depth_bias_control.depthBiasControl value=extension not listed at=dxvk_device_info.cpp:935
+OPT no  feat:VK_EXT_depth_bias_control.leastRepresentableValueForceUnormRepresentation value=extension not listed at=dxvk_device_info.cpp:936
+OPT no  feat:VK_EXT_depth_bias_control.floatRepresentation value=extension not listed at=dxvk_device_info.cpp:937
+OPT no  feat:VK_EXT_depth_bias_control.depthBiasExact value=extension not listed at=dxvk_device_info.cpp:938
+OPT no  ext:VK_EXT_descriptor_buffer value=not listed at=dxvk_device_info.cpp:941
+OPT no  feat:VK_EXT_descriptor_buffer.descriptorBuffer value=extension not listed at=dxvk_device_info.cpp:941
+OPT no  ext:VK_EXT_descriptor_heap value=not listed at=dxvk_device_info.cpp:944
+OPT no  feat:VK_EXT_descriptor_heap.descriptorHeap value=extension not listed at=dxvk_device_info.cpp:944
+OPT no  ext:VK_EXT_dynamic_rendering_unused_attachments value=not listed at=dxvk_device_info.cpp:947
+OPT no  feat:VK_EXT_dynamic_rendering_unused_attachments.dynamicRenderingUnusedAttachments value=extension not listed at=dxvk_device_info.cpp:947
+OPT yes ext:VK_EXT_extended_dynamic_state3 value=listed(spec 2) at=dxvk_device_info.cpp:950
+OPT no  feat:VK_EXT_extended_dynamic_state3.extendedDynamicState3AlphaToCoverageEnable value=0 at=dxvk_device_info.cpp:950
+OPT yes feat:VK_EXT_extended_dynamic_state3.extendedDynamicState3DepthClipEnable value=1 at=dxvk_device_info.cpp:951
+OPT no  feat:VK_EXT_extended_dynamic_state3.extendedDynamicState3RasterizationSamples value=0 at=dxvk_device_info.cpp:952
+OPT no  feat:VK_EXT_extended_dynamic_state3.extendedDynamicState3SampleMask value=0 at=dxvk_device_info.cpp:953
+OPT yes feat:VK_EXT_extended_dynamic_state3.extendedDynamicState3LineRasterizationMode value=1 at=dxvk_device_info.cpp:954
+OPT yes feat:VK_EXT_extended_dynamic_state3.extendedDynamicState3SampleLocationsEnable value=1 at=dxvk_device_info.cpp:955
+OPT yes ext:VK_EXT_fragment_shader_interlock value=listed(spec 1) at=dxvk_device_info.cpp:958
+OPT yes feat:VK_EXT_fragment_shader_interlock.fragmentShaderSampleInterlock value=1 at=dxvk_device_info.cpp:958
+OPT yes feat:VK_EXT_fragment_shader_interlock.fragmentShaderPixelInterlock value=1 at=dxvk_device_info.cpp:959
+OPT no  ext:VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME value=not listed at=dxvk_device_info.cpp:962
+OPT no  ext:VK_EXT_graphics_pipeline_library value=not listed at=dxvk_device_info.cpp:965
+OPT no  feat:VK_EXT_graphics_pipeline_library.graphicsPipelineLibrary value=extension not listed at=dxvk_device_info.cpp:965
+OPT yes ext:VK_EXT_hdr_metadata value=listed(spec 3) at=dxvk_device_info.cpp:968
+OPT yes ext:VK_EXT_line_rasterization value=listed(spec 1) at=dxvk_device_info.cpp:971
+OPT no  feat:VK_EXT_line_rasterization.rectangularLines value=0 at=dxvk_device_info.cpp:971
+OPT no  feat:VK_EXT_line_rasterization.smoothLines value=0 at=dxvk_device_info.cpp:972
+OPT yes ext:VK_EXT_memory_budget value=listed(spec 1) at=dxvk_device_info.cpp:975
+OPT no  ext:VK_EXT_memory_priority value=not listed at=dxvk_device_info.cpp:976
+OPT no  feat:VK_EXT_memory_priority.memoryPriority value=extension not listed at=dxvk_device_info.cpp:976
+OPT no  ext:VK_EXT_multi_draw value=not listed at=dxvk_device_info.cpp:979
+OPT no  feat:VK_EXT_multi_draw.multiDraw value=extension not listed at=dxvk_device_info.cpp:979
+OPT no  ext:VK_EXT_non_seamless_cube_map value=not listed at=dxvk_device_info.cpp:982
+OPT no  feat:VK_EXT_non_seamless_cube_map.nonSeamlessCubeMap value=extension not listed at=dxvk_device_info.cpp:982
+OPT no  ext:VK_EXT_pageable_device_local_memory value=not listed at=dxvk_device_info.cpp:985
+OPT no  feat:VK_EXT_pageable_device_local_memory.pageableDeviceLocalMemory value=extension not listed at=dxvk_device_info.cpp:985
+REQ PASS ext:VK_EXT_robustness2 value=listed(spec 1) at=dxvk_device_info.cpp:988 use=core
+REQ FAIL feat:VK_EXT_robustness2.robustBufferAccess2 value=0 at=dxvk_device_info.cpp:988 use=core
+OPT yes feat:VK_EXT_robustness2.robustImageAccess2 value=1 at=dxvk_device_info.cpp:989
+REQ FAIL feat:VK_EXT_robustness2.nullDescriptor value=0 at=dxvk_device_info.cpp:990 use=core
+OPT yes ext:VK_EXT_sample_locations value=listed(spec 1) at=dxvk_device_info.cpp:993
+OPT no  ext:VK_EXT_shader_module_identifier value=not listed at=dxvk_device_info.cpp:996
+OPT no  feat:VK_EXT_shader_module_identifier.shaderModuleIdentifier value=extension not listed at=dxvk_device_info.cpp:996
+OPT yes ext:VK_EXT_shader_stencil_export value=listed(spec 1) at=dxvk_device_info.cpp:999
+OPT no  ext:VK_EXT_swapchain_colorspace value=not listed at=dxvk_device_info.cpp:1002
+OPT yes ext:VK_EXT_swapchain_maintenance1 value=listed(spec 1) at=dxvk_device_info.cpp:1006
+OPT yes feat:VK_EXT_swapchain_maintenance1.swapchainMaintenance1 value=1 at=dxvk_device_info.cpp:1006
+OPT no  ext:VK_EXT_transform_feedback value=not listed at=dxvk_device_info.cpp:1009
+OPT no  feat:VK_EXT_transform_feedback.transformFeedback value=extension not listed at=dxvk_device_info.cpp:1009
+OPT no  feat:VK_EXT_transform_feedback.geometryStreams value=extension not listed at=dxvk_device_info.cpp:1010
+OPT yes ext:VK_EXT_vertex_attribute_divisor value=listed(spec 3) at=dxvk_device_info.cpp:1013
+OPT yes feat:VK_EXT_vertex_attribute_divisor.vertexAttributeInstanceRateDivisor value=1 at=dxvk_device_info.cpp:1013
+OPT yes feat:VK_EXT_vertex_attribute_divisor.vertexAttributeInstanceRateZeroDivisor value=1 at=dxvk_device_info.cpp:1014
+OPT no  ext:VK_KHR_device_fault value=not listed at=dxvk_device_info.cpp:1017
+OPT no  feat:VK_KHR_device_fault.deviceFault value=extension not listed at=dxvk_device_info.cpp:1017
+OPT no  feat:VK_KHR_device_fault.deviceFaultVendorBinary value=extension not listed at=dxvk_device_info.cpp:1018
+OPT yes ext:VK_KHR_dynamic_rendering_local_read value=listed(spec 1) at=dxvk_device_info.cpp:1021
+OPT yes feat:VK_KHR_dynamic_rendering_local_read.dynamicRenderingLocalRead value=1 at=dxvk_device_info.cpp:1021
+OPT no  ext:VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME value=not listed at=dxvk_device_info.cpp:1024
+OPT no  ext:VK_KHR_EXTERNAL_SEMAPHORE_WIN32_EXTENSION_NAME value=not listed at=dxvk_device_info.cpp:1025
+OPT yes ext:VK_KHR_incremental_present value=listed(spec 2) at=dxvk_device_info.cpp:1028
+REQ PASS ext:VK_KHR_load_store_op_none value=listed(spec 1) at=dxvk_device_info.cpp:1032 use=common
+REQ PASS ext:VK_KHR_maintenance5 value=listed(spec 1) at=dxvk_device_info.cpp:1035 use=common
+REQ PASS feat:VK_KHR_maintenance5.maintenance5 value=1 at=dxvk_device_info.cpp:1035 use=common
+REQ PASS ext:VK_KHR_maintenance6 value=listed(spec 1) at=dxvk_device_info.cpp:1036 use=common
+REQ PASS feat:VK_KHR_maintenance6.maintenance6 value=1 at=dxvk_device_info.cpp:1036 use=common
+OPT yes ext:VK_KHR_maintenance7 value=listed(spec 1) at=dxvk_device_info.cpp:1037
+OPT yes feat:VK_KHR_maintenance7.maintenance7 value=1 at=dxvk_device_info.cpp:1037
+OPT yes ext:VK_KHR_maintenance8 value=listed(spec 1) at=dxvk_device_info.cpp:1038
+OPT yes feat:VK_KHR_maintenance8.maintenance8 value=1 at=dxvk_device_info.cpp:1038
+OPT yes ext:VK_KHR_maintenance9 value=listed(spec 1) at=dxvk_device_info.cpp:1039
+OPT yes feat:VK_KHR_maintenance9.maintenance9 value=1 at=dxvk_device_info.cpp:1039
+OPT no  ext:VK_KHR_maintenance10 value=not listed at=dxvk_device_info.cpp:1040
+OPT no  feat:VK_KHR_maintenance10.maintenance10 value=extension not listed at=dxvk_device_info.cpp:1040
+OPT no  ext:VK_KHR_maintenance11 value=not listed at=dxvk_device_info.cpp:1041
+OPT no  feat:VK_KHR_maintenance11.maintenance11 value=extension not listed at=dxvk_device_info.cpp:1041
+OPT no  ext:VK_KHR_pipeline_library value=not listed at=dxvk_device_info.cpp:1044
+OPT yes ext:VK_KHR_present_id value=listed(spec 1) at=dxvk_device_info.cpp:1047
+OPT yes feat:VK_KHR_present_id.presentId value=1 at=dxvk_device_info.cpp:1047
+OPT yes ext:VK_KHR_present_id2 value=listed(spec 1) at=dxvk_device_info.cpp:1048
+OPT yes feat:VK_KHR_present_id2.presentId2 value=1 at=dxvk_device_info.cpp:1048
+OPT yes ext:VK_KHR_present_wait value=listed(spec 1) at=dxvk_device_info.cpp:1049
+OPT yes feat:VK_KHR_present_wait.presentWait value=1 at=dxvk_device_info.cpp:1049
+OPT yes ext:VK_KHR_present_wait2 value=listed(spec 1) at=dxvk_device_info.cpp:1050
+OPT yes feat:VK_KHR_present_wait2.presentWait2 value=1 at=dxvk_device_info.cpp:1050
+OPT yes ext:VK_KHR_shader_float_controls2 value=listed(spec 1) at=dxvk_device_info.cpp:1053
+OPT yes feat:VK_KHR_shader_float_controls2.shaderFloatControls2 value=1 at=dxvk_device_info.cpp:1053
+OPT yes ext:VK_KHR_shader_subgroup_uniform_control_flow value=listed(spec 1) at=dxvk_device_info.cpp:1056
+OPT yes feat:VK_KHR_shader_subgroup_uniform_control_flow.shaderSubgroupUniformControlFlow value=1 at=dxvk_device_info.cpp:1056
+OPT no  ext:VK_KHR_shader_untyped_pointers value=not listed at=dxvk_device_info.cpp:1059
+OPT no  feat:VK_KHR_shader_untyped_pointers.shaderUntypedPointers value=extension not listed at=dxvk_device_info.cpp:1059
+REQ PASS ext:VK_KHR_swapchain value=listed(spec 70) at=dxvk_device_info.cpp:1062 use=game
+OPT yes ext:VK_KHR_swapchain_maintenance1 value=listed(spec 1) at=dxvk_device_info.cpp:1066
+OPT yes feat:VK_KHR_swapchain_maintenance1.swapchainMaintenance1 value=1 at=dxvk_device_info.cpp:1066
+OPT yes ext:VK_KHR_swapchain_mutable_format value=listed(spec 1) at=dxvk_device_info.cpp:1069
+OPT no  ext:VK_KHR_unified_image_layouts value=not listed at=dxvk_device_info.cpp:1072
+OPT no  feat:VK_KHR_unified_image_layouts.unifiedImageLayouts value=extension not listed at=dxvk_device_info.cpp:1072
+OPT no  ext:VK_KHR_WIN32_KEYED_MUTEX_EXTENSION_NAME value=not listed at=dxvk_device_info.cpp:1075
+OPT no  ext:VK_AMD_buffer_marker value=not listed at=dxvk_device_info.cpp:1078
+OPT no  ext:VK_NV_device_diagnostic_checkpoints value=not listed at=dxvk_device_info.cpp:1081
+OPT no  ext:VK_NV_low_latency2 value=not listed at=dxvk_device_info.cpp:1084
+OPT no  ext:VK_NV_raw_access_chains value=not listed at=dxvk_device_info.cpp:1087
+OPT no  feat:VK_NV_raw_access_chains.shaderRawAccessChains value=extension not listed at=dxvk_device_info.cpp:1087
+OPT no  ext:VK_NVX_binary_import value=not listed at=dxvk_device_info.cpp:1090
+OPT no  ext:VK_NVX_image_view_handle value=not listed at=dxvk_device_info.cpp:1091
+DXVK_DEVICE_ACCEPTED=no
+REQ_TOTAL=60
+REQ_FAIL=6
+REQ_FAILED=feat:core.geometryShader,feat:core.shaderCullDistance,ext:VK_EXT_depth_clip_enable,feat:VK_EXT_depth_clip_enable.depthClipEnable,feat:VK_EXT_robustness2.robustBufferAccess2,feat:VK_EXT_robustness2.nullDescriptor
+REQ_FAILED_USED_BY_D3D9=ext:VK_EXT_depth_clip_enable(common),feat:VK_EXT_depth_clip_enable.depthClipEnable(common),feat:VK_EXT_robustness2.robustBufferAccess2(core),feat:VK_EXT_robustness2.nullDescriptor(core)
+REQ_FAILED_NOT_USED_BY_D3D9_OR_THIS_GAME=feat:core.geometryShader(swvp),feat:core.shaderCullDistance(notd3d9)
+OPT_PRESENT=65
+OPT_ABSENT=82
+DXVKSET_CREATE=VK_SUCCESS (with the missing ones left out)
+TRIANGLE=PASS (want: inside 255,128,0 orange; outside 32,64,128 blue)
+PIPELINE_MS=25.935

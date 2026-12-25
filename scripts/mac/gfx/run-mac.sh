@@ -1,6 +1,6 @@
 #!/bin/bash
 # run-mac.sh: runs the Mac graphics probe built by build-mac.sh and writes results/mac-gfx/<UTC stamp>-<os>-<arch>/
-# (summary.md first, raw/ with every output). UNTESTED: written on Linux; no part of it has run on a Mac.
+# (summary.md first, raw/ with every output). Written on Linux; first run on macOS 27.3 on 2026-12-25.
 # Every failure is recorded as data and the next step runs. Always exits 0.
 #
 #   bash scripts/mac/gfx/run-mac.sh [--frames N] [--hidden] [--no-d3d9] [--help]
@@ -198,11 +198,11 @@ while IFS='|' read -r name path; do
             arg=--surface; [ $mode = thread ] && arg=--surface-thread
             run_limited 60 "$RAW/g3-surface-$i-$a-$mode.txt" "$bin" --lib "$path" --no-device $arg
             rc=$?
-            kv "SURFACE_${i}_${a}_$mode" "$name: exit $(rc_text $rc); $(grep -E '^SURF\.(sdl_vulkan_load|create|DEV0\.present_modes)=' "$RAW/g3-surface-$i-$a-$mode.txt" | tr '\n' ';' | cut -c1-300)"
+            kv "SURFACE_${i}_${a}_$mode" "$name: exit $(rc_text $rc); $(grep -E '^SURF\.(sdl_init|sdl_vulkan_load|create|DEV0\.present_modes)=' "$RAW/g3-surface-$i-$a-$mode.txt" | tr '\n' ';' | cut -c1-300)"
             if grep -q '^LIB.sym.vkGetInstanceProcAddr=no' "$RAW/g3-surface-$i-$a-$mode.txt" 2>/dev/null; then
                 run_limited 60 "$RAW/g3-surface-$i-$a-$mode-shim.txt" "$bin" --lib "$path" --no-device $arg --shim
                 rc=$?
-                kv "SURFACE_${i}_${a}_${mode}_SHIM" "$name with the shim: exit $(rc_text $rc); $(grep -E '^SURF\.(sdl_vulkan_load|create|DEV0\.present_modes)=' "$RAW/g3-surface-$i-$a-$mode-shim.txt" | tr '\n' ';' | cut -c1-300)"
+                kv "SURFACE_${i}_${a}_${mode}_SHIM" "$name with the shim: exit $(rc_text $rc); $(grep -E '^SURF\.(sdl_init|sdl_vulkan_load|create|DEV0\.present_modes)=' "$RAW/g3-surface-$i-$a-$mode-shim.txt" | tr '\n' ';' | cut -c1-300)"
             fi
         done
     done
@@ -244,7 +244,12 @@ if [ $NO_D3D9 = 0 ]; then
                 grep '^Q ' "$ref" | sort > "$out/q-linux.txt"
                 grep '^Q ' "$out/stdout.txt" | sort > "$out/q-mac.txt"
                 diff "$out/q-linux.txt" "$out/q-mac.txt" > "$out/q-diff.txt" 2>&1
-                kv "D3D9_${d}_${i}_ANSWERS" "$(grep -c '^Q ' "$out/q-mac.txt") answers, $(grep -c '^>' "$out/q-diff.txt") differ from Linux (q-diff.txt)"
+                if [ -s "$out/q-mac.txt" ]; then
+                    kv "D3D9_${d}_${i}_ANSWERS" "$(grep -c '^Q ' "$out/q-mac.txt") answers, $(grep -c '^>' "$out/q-diff.txt") differ from Linux (q-diff.txt)"
+                else
+                    rm -f "$out/q-linux.txt" "$out/q-mac.txt" "$out/q-diff.txt"
+                    kv "D3D9_${d}_${i}_ANSWERS" "none: the probe stopped before the adapter questions"
+                fi
             fi
             # the same in the game's process shape (lrhost.c); always with a hidden window, so no second window
             lbin=$B/bin/d3d9probe-lr-$d

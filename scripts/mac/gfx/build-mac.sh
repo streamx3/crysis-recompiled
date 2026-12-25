@@ -1,6 +1,6 @@
 #!/bin/bash
-# build-mac.sh: builds the Mac graphics probe (see README.md in this folder). UNTESTED: written on Linux; no part
-# of it has run on a Mac. Every step that fails is recorded with its full log and the script goes on with what
+# build-mac.sh: builds the Mac graphics probe (see README.md in this folder). Written on Linux;
+# first run on macOS 27.3 on 2026-12-25. Every step that fails is recorded with its full log and the script goes on with what
 # can still be built. Always exits 0; the last lines say what was built.
 #
 #   bash scripts/mac/gfx/build-mac.sh [options]

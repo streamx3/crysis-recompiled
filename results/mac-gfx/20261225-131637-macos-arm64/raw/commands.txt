@@ -1,0 +1,25 @@
+rc=0	secs=0	system_profiler SPDisplaysDataType
+rc=0	secs=0	./build/gfx/bin/vkcaps-arm64 --lib ./build/gfx/drivers/kk-x86_64/libvulkan_kosmickrisp.dylib --no-device
+rc=0	secs=0	./build/gfx/bin/vkcaps-x86_64 --lib ./build/gfx/drivers/kk-x86_64/libvulkan_kosmickrisp.dylib --needs ./scripts/mac/gfx/dxvk-needs.txt --ppm ./results/mac-gfx/20261225-131637-macos-arm64/raw/g1-vkcaps-1-x86_64.ppm
+rc=0	secs=2	./build/gfx/bin/vkcaps-arm64 --lib ./build/gfx/drivers/kk-arm64/libvulkan_kosmickrisp.dylib --needs ./scripts/mac/gfx/dxvk-needs.txt --ppm ./results/mac-gfx/20261225-131637-macos-arm64/raw/g1-vkcaps-2-arm64.ppm
+rc=0	secs=0	./build/gfx/bin/vkcaps-x86_64 --lib ./build/gfx/drivers/kk-arm64/libvulkan_kosmickrisp.dylib --no-device
+rc=0	secs=0	./build/gfx/bin/vkcaps-arm64 --lib ./build/gfx/drivers/moltenvk/MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib --needs ./scripts/mac/gfx/dxvk-needs.txt --ppm ./results/mac-gfx/20261225-131637-macos-arm64/raw/g1-vkcaps-3-arm64.ppm
+rc=0	secs=0	./build/gfx/bin/vkcaps-x86_64 --lib ./build/gfx/drivers/moltenvk/MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib --needs ./scripts/mac/gfx/dxvk-needs.txt --ppm ./results/mac-gfx/20261225-131637-macos-arm64/raw/g1-vkcaps-3-x86_64.ppm
+rc=0	secs=2	./build/gfx/bin/vkcaps-lr-x86_64 --lib ./build/gfx/drivers/kk-x86_64/libvulkan_kosmickrisp.dylib --needs ./scripts/mac/gfx/dxvk-needs.txt --ppm ./results/mac-gfx/20261225-131637-macos-arm64/raw/g1-vkcaps-lr-1.ppm
+rc=0	secs=0	./build/gfx/bin/vkcaps-lr-x86_64 --lib ./build/gfx/drivers/moltenvk/MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib --needs ./scripts/mac/gfx/dxvk-needs.txt --ppm ./results/mac-gfx/20261225-131637-macos-arm64/raw/g1-vkcaps-lr-3.ppm
+rc=0	secs=0	./build/gfx/bin/vkcaps-sdl-x86_64 --lib ./build/gfx/drivers/kk-x86_64/libvulkan_kosmickrisp.dylib --no-device --surface
+rc=0	secs=1	./build/gfx/bin/vkcaps-sdl-x86_64 --lib ./build/gfx/drivers/kk-x86_64/libvulkan_kosmickrisp.dylib --no-device --surface --shim
+rc=0	secs=0	./build/gfx/bin/vkcaps-sdl-x86_64 --lib ./build/gfx/drivers/kk-x86_64/libvulkan_kosmickrisp.dylib --no-device --surface-thread
+rc=0	secs=0	./build/gfx/bin/vkcaps-sdl-x86_64 --lib ./build/gfx/drivers/kk-x86_64/libvulkan_kosmickrisp.dylib --no-device --surface-thread --shim
+rc=0	secs=1	./build/gfx/bin/vkcaps-sdl-arm64 --lib ./build/gfx/drivers/kk-arm64/libvulkan_kosmickrisp.dylib --no-device --surface
+rc=0	secs=0	./build/gfx/bin/vkcaps-sdl-arm64 --lib ./build/gfx/drivers/kk-arm64/libvulkan_kosmickrisp.dylib --no-device --surface --shim
+rc=0	secs=0	./build/gfx/bin/vkcaps-sdl-arm64 --lib ./build/gfx/drivers/kk-arm64/libvulkan_kosmickrisp.dylib --no-device --surface-thread
+rc=0	secs=1	./build/gfx/bin/vkcaps-sdl-arm64 --lib ./build/gfx/drivers/kk-arm64/libvulkan_kosmickrisp.dylib --no-device --surface-thread --shim
+rc=0	secs=0	./build/gfx/bin/vkcaps-sdl-x86_64 --lib ./build/gfx/drivers/moltenvk/MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib --no-device --surface
+rc=0	secs=0	./build/gfx/bin/vkcaps-sdl-x86_64 --lib ./build/gfx/drivers/moltenvk/MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib --no-device --surface-thread
+rc=0	secs=0	./build/gfx/bin/vkcaps-sdl-arm64 --lib ./build/gfx/drivers/moltenvk/MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib --no-device --surface
+rc=0	secs=0	./build/gfx/bin/vkcaps-sdl-arm64 --lib ./build/gfx/drivers/moltenvk/MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib --no-device --surface-thread
+rc=0	secs=7	./build/gfx/bin/d3d9probe-dxvk --out ./results/mac-gfx/20261225-131637-macos-arm64/raw/g4-d3d9probe-dxvk-1 --frames 120 --vk-lib ./build/gfx/drivers/kk-x86_64/libvulkan_kosmickrisp.dylib --hidden
+rc=0	secs=3	./build/gfx/bin/d3d9probe-lr-dxvk --out ./results/mac-gfx/20261225-131637-macos-arm64/raw/g4-d3d9probe-lr-dxvk-1 --frames 120 --vk-lib ./build/gfx/drivers/kk-x86_64/libvulkan_kosmickrisp.dylib --hidden
+rc=134	secs=0	./build/gfx/bin/d3d9probe-dxvk --out ./results/mac-gfx/20261225-131637-macos-arm64/raw/g4-d3d9probe-dxvk-3 --frames 120 --vk-lib ./build/gfx/drivers/moltenvk/MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib --hidden
+rc=134	secs=0	./build/gfx/bin/d3d9probe-lr-dxvk --out ./results/mac-gfx/20261225-131637-macos-arm64/raw/g4-d3d9probe-lr-dxvk-3 --frames 120 --vk-lib ./build/gfx/drivers/moltenvk/MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib --hidden

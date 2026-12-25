@@ -1,0 +1,26 @@
+# DXVK 3.1.1 (b1a1c99ab52b), Mac graphics probe patch 0008, written, compiled and run on macOS 27.3 (x86_64, Rosetta 2).
+# dxvk_instance.cpp: a driver loaded directly may lack vkEnumerateInstanceLayerProperties (KosmicKrisp does): no layers
+# Apply in the DXVK source folder: git apply <this file>   (or: patch -p1 < <this file>)
+diff --git a/src/dxvk/dxvk_instance.cpp b/src/dxvk/dxvk_instance.cpp
+--- a/src/dxvk/dxvk_instance.cpp
++++ b/src/dxvk/dxvk_instance.cpp
+@@ -115,11 +115,17 @@
+     std::set<std::string> layersSupported;
+     std::set<std::string> layersEnabled;
+ 
++    // Mac graphics probe (scripts/mac/gfx), not upstream: layers belong to the Vulkan loader, and a driver that is
++    // loaded directly may not have this function (KosmicKrisp returns NULL for it): then there are no layers
+     uint32_t layerCount = 0u;
+-    m_vkl->vkEnumerateInstanceLayerProperties(&layerCount, nullptr);
++
++    if (m_vkl->vkEnumerateInstanceLayerProperties)
++      m_vkl->vkEnumerateInstanceLayerProperties(&layerCount, nullptr);
+ 
+     std::vector<VkLayerProperties> layers(layerCount);
+-    m_vkl->vkEnumerateInstanceLayerProperties(&layerCount, layers.data());
++
++    if (m_vkl->vkEnumerateInstanceLayerProperties)
++      m_vkl->vkEnumerateInstanceLayerProperties(&layerCount, layers.data());
+ 
+     for (const auto& layer : layers)
+       layersSupported.insert(layer.layerName);

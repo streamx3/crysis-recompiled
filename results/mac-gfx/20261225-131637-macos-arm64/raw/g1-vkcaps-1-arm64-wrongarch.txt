@@ -1,0 +1,8 @@
+VKCAPS_VERSION=2
+HOST.arch=arm64
+HOST.os=macos
+HOST.rosetta=no
+HEADERS.VK_HEADER_VERSION=350
+HEADERS.structures=65
+LIB.dlopen=fail: dlopen(./build/gfx/drivers/kk-x86_64/libvulkan_kosmickrisp.dylib, 0x000A): tried: './build/gfx/drivers/kk-x86_64/libvulkan_kosmickrisp.dylib' (mach-o file, but is an incompatible architecture (have 'x86_64', need 'arm64e, arm64e.v1, arm64, arm64')), '/System/Volumes/Preboot/Cryptexes/OS./build/gfx/drivers/kk-x86_64/libvulkan_kosmickrisp.dylib' (no such file), './build/gfx/drivers/kk-x86_64/libvulkan_kosmickrisp.dylib' (mach-o file, but is an incompatible architecture (have 'x86_64', need 'arm64e, arm64e.v1, arm64, arm64'))
+RESULT=no usable Vulkan library

@@ -1,0 +1,3 @@
+kk-x86_64:libvulkan_kosmickrisp.dylib|./build/gfx/drivers/kk-x86_64/libvulkan_kosmickrisp.dylib
+kk-arm64:libvulkan_kosmickrisp.dylib|./build/gfx/drivers/kk-arm64/libvulkan_kosmickrisp.dylib
+moltenvk-release|./build/gfx/drivers/moltenvk/MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib

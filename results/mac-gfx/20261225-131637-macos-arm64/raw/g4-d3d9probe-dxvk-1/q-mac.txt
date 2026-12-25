@@ -1,0 +1,434 @@
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A1R5G5B5 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A1R5G5B5 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A1R5G5B5 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A2R10G10B10 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A2R10G10B10 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A2R10G10B10 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A8R8G8B8 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A8R8G8B8 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A8R8G8B8 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target R5G6B5 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target R5G6B5 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target R5G6B5 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target X1R5G5B5 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target X1R5G5B5 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target X1R5G5B5 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target X8R8G8B8 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target X8R8G8B8 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target X8R8G8B8 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target A1R5G5B5 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target A1R5G5B5 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target A1R5G5B5 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target A8R8G8B8 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target A8R8G8B8 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target A8R8G8B8 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target R5G6B5 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target R5G6B5 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target R5G6B5 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target X1R5G5B5 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target X1R5G5B5 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target X1R5G5B5 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target X8R8G8B8 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target X8R8G8B8 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target X8R8G8B8 depth D24X8 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 2 rtype SURFACE fmt D15S1 -> no
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 2 rtype SURFACE fmt D16 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 2 rtype SURFACE fmt D24S8 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 2 rtype SURFACE fmt D24X4S4 -> no
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 2 rtype SURFACE fmt D24X8 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 2 rtype SURFACE fmt D32 -> no
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 80000 rtype TEXTURE fmt A1R5G5B5 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 80000 rtype TEXTURE fmt A2R10G10B10 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 80000 rtype TEXTURE fmt A8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 80000 rtype TEXTURE fmt R5G6B5 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 80000 rtype TEXTURE fmt X1R5G5B5 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 80000 rtype TEXTURE fmt X8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A16B16G16R16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A1R5G5B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A2B10G10R10 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A2R10G10B10 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A4R4G4B4 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A8B8G8R8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A8L8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt DXT1 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt G16R16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt GRGB -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt L16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt L8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt Q8W8V8U8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt R5G6B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt R8G8B8 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt RGBG -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt UYVY -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt V16U16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt V8U8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt X1R5G5B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt X8B8G8R8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt X8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt YUY2 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt110 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt117 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt27 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt29 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt30 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt40 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt41 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt52 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt61 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt62 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt67 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype SURFACE fmt ATOC -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype SURFACE fmt NVDB -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt A1R5G5B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt A4R4G4B4 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt A8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt A8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt R5G6B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt R8G8B8 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt X1R5G5B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt X8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt fmt27 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt fmt40 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt fmt41 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 1 rtype TEXTURE fmt G16R16F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 1 rtype TEXTURE fmt NULL -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 1 rtype TEXTURE fmt R16F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 100000 rtype TEXTURE fmt A32B32G32R32F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype SURFACE fmt D15S1 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype SURFACE fmt D16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype SURFACE fmt D24S8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype SURFACE fmt D24X4S4 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype SURFACE fmt D24X8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype SURFACE fmt D32 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype TEXTURE fmt D16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype TEXTURE fmt D24S8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype TEXTURE fmt DF16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype TEXTURE fmt DF24 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 20001 rtype TEXTURE fmt A16B16G16R16F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 20001 rtype TEXTURE fmt G16R16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 20001 rtype TEXTURE fmt G16R16F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt A16B16G16R16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt A16B16G16R16F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt A32B32G32R32F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt A4R4G4B4 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt A8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt A8L8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt A8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt ATI2 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt D16 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt D24S8 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt DXT1 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt DXT3 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt DXT5 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt G16R16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt G16R16F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt L8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt R16F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt R32F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt R5G6B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt R8G8B8 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt X8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 80000 rtype TEXTURE fmt A1R5G5B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 80000 rtype TEXTURE fmt A8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 80000 rtype TEXTURE fmt R5G6B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 80000 rtype TEXTURE fmt X1R5G5B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 80000 rtype TEXTURE fmt X8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 80001 rtype SURFACE fmt A16B16G16R16F -> ok
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 0 -> ok
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 1 -> ok
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 10 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 11 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 12 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 13 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 14 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 15 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 16 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 2 -> ok
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 3 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 4 -> ok
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 5 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 6 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 7 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 8 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 9 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 0 -> ok
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 1 -> ok
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 10 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 11 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 12 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 13 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 14 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 15 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 16 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 2 -> ok
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 3 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 4 -> ok
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 5 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 6 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 7 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 8 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 9 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 0 -> ok
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 1 -> ok
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 10 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 11 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 12 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 13 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 14 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 15 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 16 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 2 -> ok
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 3 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 4 -> ok
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 5 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 6 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 7 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 8 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 9 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 0 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 1 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 10 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 11 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 12 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 13 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 14 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 15 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 16 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 2 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 3 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 4 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 5 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 6 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 7 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 8 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 9 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 0 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 1 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 10 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 11 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 12 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 13 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 14 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 15 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 16 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 2 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 3 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 4 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 5 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 6 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 7 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 8 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 9 -> no
+Q CHECKMS fmt D16 windowed 0 ms 0 -> ok
+Q CHECKMS fmt D16 windowed 0 ms 1 -> ok
+Q CHECKMS fmt D16 windowed 0 ms 10 -> no
+Q CHECKMS fmt D16 windowed 0 ms 11 -> no
+Q CHECKMS fmt D16 windowed 0 ms 12 -> no
+Q CHECKMS fmt D16 windowed 0 ms 13 -> no
+Q CHECKMS fmt D16 windowed 0 ms 14 -> no
+Q CHECKMS fmt D16 windowed 0 ms 15 -> no
+Q CHECKMS fmt D16 windowed 0 ms 16 -> no
+Q CHECKMS fmt D16 windowed 0 ms 2 -> ok
+Q CHECKMS fmt D16 windowed 0 ms 3 -> no
+Q CHECKMS fmt D16 windowed 0 ms 4 -> ok
+Q CHECKMS fmt D16 windowed 0 ms 5 -> no
+Q CHECKMS fmt D16 windowed 0 ms 6 -> no
+Q CHECKMS fmt D16 windowed 0 ms 7 -> no
+Q CHECKMS fmt D16 windowed 0 ms 8 -> no
+Q CHECKMS fmt D16 windowed 0 ms 9 -> no
+Q CHECKMS fmt D16 windowed 1 ms 0 -> ok
+Q CHECKMS fmt D16 windowed 1 ms 1 -> ok
+Q CHECKMS fmt D16 windowed 1 ms 10 -> no
+Q CHECKMS fmt D16 windowed 1 ms 11 -> no
+Q CHECKMS fmt D16 windowed 1 ms 12 -> no
+Q CHECKMS fmt D16 windowed 1 ms 13 -> no
+Q CHECKMS fmt D16 windowed 1 ms 14 -> no
+Q CHECKMS fmt D16 windowed 1 ms 15 -> no
+Q CHECKMS fmt D16 windowed 1 ms 16 -> no
+Q CHECKMS fmt D16 windowed 1 ms 2 -> ok
+Q CHECKMS fmt D16 windowed 1 ms 3 -> no
+Q CHECKMS fmt D16 windowed 1 ms 4 -> ok
+Q CHECKMS fmt D16 windowed 1 ms 5 -> no
+Q CHECKMS fmt D16 windowed 1 ms 6 -> no
+Q CHECKMS fmt D16 windowed 1 ms 7 -> no
+Q CHECKMS fmt D16 windowed 1 ms 8 -> no
+Q CHECKMS fmt D16 windowed 1 ms 9 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 0 -> ok
+Q CHECKMS fmt D24S8 windowed 0 ms 1 -> ok
+Q CHECKMS fmt D24S8 windowed 0 ms 10 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 11 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 12 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 13 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 14 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 15 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 16 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 2 -> ok
+Q CHECKMS fmt D24S8 windowed 0 ms 3 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 4 -> ok
+Q CHECKMS fmt D24S8 windowed 0 ms 5 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 6 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 7 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 8 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 9 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 0 -> ok
+Q CHECKMS fmt D24S8 windowed 1 ms 1 -> ok
+Q CHECKMS fmt D24S8 windowed 1 ms 10 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 11 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 12 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 13 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 14 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 15 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 16 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 2 -> ok
+Q CHECKMS fmt D24S8 windowed 1 ms 3 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 4 -> ok
+Q CHECKMS fmt D24S8 windowed 1 ms 5 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 6 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 7 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 8 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 9 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 0 -> ok
+Q CHECKMS fmt D24X8 windowed 0 ms 1 -> ok
+Q CHECKMS fmt D24X8 windowed 0 ms 10 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 11 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 12 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 13 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 14 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 15 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 16 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 2 -> ok
+Q CHECKMS fmt D24X8 windowed 0 ms 3 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 4 -> ok
+Q CHECKMS fmt D24X8 windowed 0 ms 5 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 6 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 7 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 8 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 9 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 0 -> ok
+Q CHECKMS fmt D24X8 windowed 1 ms 1 -> ok
+Q CHECKMS fmt D24X8 windowed 1 ms 10 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 11 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 12 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 13 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 14 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 15 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 16 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 2 -> ok
+Q CHECKMS fmt D24X8 windowed 1 ms 3 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 4 -> ok
+Q CHECKMS fmt D24X8 windowed 1 ms 5 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 6 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 7 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 8 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 9 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 0 -> ok
+Q CHECKMS fmt G16R16F windowed 1 ms 1 -> ok
+Q CHECKMS fmt G16R16F windowed 1 ms 10 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 11 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 12 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 13 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 14 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 15 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 16 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 2 -> ok
+Q CHECKMS fmt G16R16F windowed 1 ms 3 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 4 -> ok
+Q CHECKMS fmt G16R16F windowed 1 ms 5 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 6 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 7 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 8 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 9 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 0 -> ok
+Q CHECKMS fmt R5G6B5 windowed 1 ms 1 -> ok
+Q CHECKMS fmt R5G6B5 windowed 1 ms 10 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 11 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 12 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 13 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 14 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 15 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 16 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 2 -> ok
+Q CHECKMS fmt R5G6B5 windowed 1 ms 3 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 4 -> ok
+Q CHECKMS fmt R5G6B5 windowed 1 ms 5 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 6 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 7 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 8 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 9 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 0 -> ok
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 1 -> ok
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 10 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 11 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 12 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 13 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 14 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 15 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 16 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 2 -> ok
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 3 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 4 -> ok
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 5 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 6 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 7 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 8 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 9 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 0 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 1 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 10 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 11 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 12 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 13 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 14 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 15 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 16 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 2 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 3 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 4 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 5 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 6 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 7 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 8 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 9 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 0 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 1 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 10 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 11 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 12 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 13 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 14 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 15 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 16 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 2 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 3 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 4 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 5 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 6 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 7 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 8 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 9 -> no
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer A1R5G5B5 windowed 0 -> no
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer A1R5G5B5 windowed 1 -> ok
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer A2R10G10B10 windowed 0 -> ok
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer A2R10G10B10 windowed 1 -> no
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer A8R8G8B8 windowed 0 -> no
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer A8R8G8B8 windowed 1 -> ok
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer R5G6B5 windowed 0 -> no
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer R5G6B5 windowed 1 -> ok
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer X1R5G5B5 windowed 0 -> no
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer X1R5G5B5 windowed 1 -> ok
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer X8R8G8B8 windowed 0 -> no
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer X8R8G8B8 windowed 1 -> ok
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer A1R5G5B5 windowed 0 -> no
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer A1R5G5B5 windowed 1 -> ok
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer A2R10G10B10 windowed 0 -> no
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer A2R10G10B10 windowed 1 -> no
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer A8R8G8B8 windowed 0 -> ok
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer A8R8G8B8 windowed 1 -> ok
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer R5G6B5 windowed 0 -> no
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer R5G6B5 windowed 1 -> ok
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer X1R5G5B5 windowed 0 -> no
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer X1R5G5B5 windowed 1 -> ok
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer X8R8G8B8 windowed 0 -> ok
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer X8R8G8B8 windowed 1 -> ok

@@ -1,0 +1,2 @@
+homebrew-moltenvk|/opt/homebrew/lib/libMoltenVK.dylib
+homebrew-vulkan-loader|/opt/homebrew/lib/libvulkan.1.dylib

@@ -1,5 +1,5 @@
 # common.sh: helpers shared by build-mac.sh and run-mac.sh (sourced, not run). Bash 3.2 and BSD tools.
-# UNTESTED on macOS: written on Linux, where only the parts that also run on Linux were tried.
+# Written on Linux; first run on macOS 27.3 on 2026-12-25.
 #
 # The caller sets ROOT (the clone), LOG (console log) and CMDLOG (every command with its exit code).
 
@@ -11,7 +11,7 @@ say() {
 # run_limited SECONDS OUTFILE CMD...: CMD with stdout+stderr to OUTFILE, killed after SECONDS; returns CMD's exit
 # code (128+signal when killed); every call is listed in CMDLOG. The same helper as scripts/mac/mac-test.sh.
 run_limited() {
-    local secs=$1 out=$2 pid wd rc
+    local secs=$1 out=$2 pid wd rc t0=$SECONDS
     shift 2
     "$@" > "$out" 2>&1 < /dev/null &
     pid=$!
@@ -31,7 +31,7 @@ run_limited() {
     rc=$?
     kill "$wd" 2>/dev/null
     wait "$wd" 2>/dev/null
-    [ -n "${CMDLOG:-}" ] && printf 'rc=%s\t%s\n' "$rc" "$*" >> "$CMDLOG"
+    [ -n "${CMDLOG:-}" ] && printf 'rc=%s\tsecs=%s\t%s\n' "$rc" $((SECONDS - t0)) "$*" >> "$CMDLOG"
     return $rc
 }
 
@@ -159,6 +159,8 @@ scrub_file() {
         }
         BEGIN {
             n = ENVIRON["SCRUB_N"] + 0
+            h4 = "[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]"
+            uuid = h4 h4 "-" h4 "-" h4 "-" h4 "-" h4 h4 h4
             for (k = 1; k <= n; k++) { V[k] = ENVIRON["SCRUB_V" k]; R[k] = ENVIRON["SCRUB_R" k]; T[k] = ENVIRON["SCRUB_T" k] }
             for (a = 1; a <= n; a++) for (b = a + 1; b <= n; b++)
                 if (length(V[b]) > length(V[a])) { t = V[a]; V[a] = V[b]; V[b] = t; t = R[a]; R[a] = R[b]; R[b] = t; t = T[a]; T[a] = T[b]; T[b] = t }
@@ -167,6 +169,8 @@ scrub_file() {
             line = $0
             # device identifiers that are unique to one machine
             if (line ~ /\.(deviceUUID|deviceLUID|driverUUID|pipelineCacheUUID|optimalTilingLayoutUUID|deviceNodeMask)=/) sub(/=.*/, "=(scrubbed)", line)
+            # and any other text in the form of a UUID (MoltenVK prints its pipeline cache UUID)
+            gsub(uuid, "(scrubbed UUID)", line)
             for (k = 1; k <= n; k++) {
                 if (V[k] == "") continue
                 if (T[k] == "p") line = rep_all(line, V[k], R[k]); else line = rep_word(line, V[k], R[k])
