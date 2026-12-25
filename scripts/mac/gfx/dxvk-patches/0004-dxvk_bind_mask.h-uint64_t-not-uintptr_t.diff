@@ -1,0 +1,16 @@
+# DXVK 3.1.1 (b1a1c99ab52b), Mac graphics probe patch 0004, UNTESTED on macOS (written and checked to apply on Linux).
+# dxvk_bind_mask.h: uint64_t, not uintptr_t (unsigned long on macOS makes bit::tzcnt ambiguous; same type on Linux x86-64)
+# Apply in the DXVK source folder: git apply <this file>   (or: patch -p1 < <this file>)
+diff --git a/src/dxvk/dxvk_bind_mask.h b/src/dxvk/dxvk_bind_mask.h
+index e85fa07..8142eea 100755
+--- a/src/dxvk/dxvk_bind_mask.h
++++ b/src/dxvk/dxvk_bind_mask.h
+@@ -20,7 +20,7 @@ namespace dxvk {
+    */
+   template<uint32_t BindingCount>
+   class DxvkBindingSet {
+-    using MaskType = std::conditional_t<(BindingCount > 32), uintptr_t, uint32_t>;
++    using MaskType = std::conditional_t<(BindingCount > 32), uint64_t, uint32_t>;
+ 
+     constexpr static MaskType SetBit = MaskType(1u);
+     constexpr static MaskType SetMask = ~MaskType(0u);

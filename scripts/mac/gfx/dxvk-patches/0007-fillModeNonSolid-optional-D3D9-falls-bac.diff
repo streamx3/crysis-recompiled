@@ -1,0 +1,35 @@
+# DXVK 3.1.1 (b1a1c99ab52b), Mac graphics probe patch 0007, UNTESTED on macOS (written and checked to apply on Linux).
+# fillModeNonSolid optional; D3D9 falls back to solid fill without it (the game uses solid fill only)
+# Apply in the DXVK source folder: git apply <this file>   (or: patch -p1 < <this file>)
+diff --git a/src/d3d9/d3d9_device.cpp b/src/d3d9/d3d9_device.cpp
+index 9b72bb2..a62e7f0 100755
+--- a/src/d3d9/d3d9_device.cpp
++++ b/src/d3d9/d3d9_device.cpp
+@@ -7099,7 +7099,13 @@ namespace dxvk {
+     state.setCullMode(DecodeCullMode(D3DCULL(rs[D3DRS_CULLMODE])));
+     state.setDepthClip(true);
+     state.setFrontFace(VK_FRONT_FACE_CLOCKWISE);
+-    state.setPolygonMode(DecodeFillMode(D3DFILLMODE(rs[D3DRS_FILLMODE])));
++    // Without fillModeNonSolid (KosmicKrisp on Metal), wireframe and point fill are drawn solid
++    VkPolygonMode polygonMode = DecodeFillMode(D3DFILLMODE(rs[D3DRS_FILLMODE]));
++
++    if (!m_dxvkDevice->features().core.features.fillModeNonSolid)
++      polygonMode = VK_POLYGON_MODE_FILL;
++
++    state.setPolygonMode(polygonMode);
+     state.setFlatShading(m_state.renderStates[D3DRS_SHADEMODE] == D3DSHADE_FLAT);
+     state.setSampleCount(m_state.renderStates[D3DRS_MULTISAMPLEANTIALIAS]
+       ? VkSampleCountFlags(0u)
+diff --git a/src/dxvk/dxvk_device_info.cpp b/src/dxvk/dxvk_device_info.cpp
+index 63d89d9..c9f0cea 100755
+--- a/src/dxvk/dxvk_device_info.cpp
++++ b/src/dxvk/dxvk_device_info.cpp
+@@ -828,7 +828,7 @@ namespace dxvk {
+       ENABLE_FEATURE(core.features, depthClamp, true),
+       ENABLE_FEATURE(core.features, drawIndirectFirstInstance, false),
+       ENABLE_FEATURE(core.features, dualSrcBlend, true),
+-      ENABLE_FEATURE(core.features, fillModeNonSolid, true),
++      ENABLE_FEATURE(core.features, fillModeNonSolid, false),
+       ENABLE_FEATURE(core.features, fragmentStoresAndAtomics, true),
+       ENABLE_FEATURE(core.features, fullDrawIndexUint32, true),
+       ENABLE_FEATURE(core.features, geometryShader, true),

@@ -1,0 +1,15 @@
+# DXVK 3.1.1 (b1a1c99ab52b), Mac graphics probe patch 0001, UNTESTED on macOS (written and checked to apply on Linux).
+# util_win32_compat.h: the dlopen shims on macOS too (Apple clang does not define __unix__)
+# Apply in the DXVK source folder: git apply <this file>   (or: patch -p1 < <this file>)
+diff --git a/src/util/util_win32_compat.h b/src/util/util_win32_compat.h
+index b706dca..7a4b4a1 100755
+--- a/src/util/util_win32_compat.h
++++ b/src/util/util_win32_compat.h
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-#if defined(__unix__)
++#if defined(__unix__) || defined(__APPLE__)
+ 
+ #include <windows.h>
+ #include <dlfcn.h>

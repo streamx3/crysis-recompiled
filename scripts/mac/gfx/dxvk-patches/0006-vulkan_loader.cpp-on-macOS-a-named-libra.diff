@@ -1,0 +1,57 @@
+# DXVK 3.1.1 (b1a1c99ab52b), Mac graphics probe patch 0006, UNTESTED on macOS (written and checked to apply on Linux).
+# vulkan_loader.cpp: on macOS, a named library, a vkGetInstanceProcAddr in the process, then the dylib names
+# Apply in the DXVK source folder: git apply <this file>   (or: patch -p1 < <this file>)
+diff --git a/src/vulkan/vulkan_loader.cpp b/src/vulkan/vulkan_loader.cpp
+index f9d1e98..fbdd4f7 100755
+--- a/src/vulkan/vulkan_loader.cpp
++++ b/src/vulkan/vulkan_loader.cpp
+@@ -1,3 +1,4 @@
++#include <cstdlib>
+ #include <tuple>
+ 
+ #include "vulkan_loader.h"
+@@ -10,6 +11,36 @@
+ namespace dxvk::vk {
+ 
+   static std::pair<HMODULE, PFN_vkGetInstanceProcAddr> loadVulkanLibrary() {
++#ifdef __APPLE__
++    // Mac graphics probe (scripts/mac/gfx), not upstream: 1. a library named by DXVK_NATIVE_VULKAN_LIBRARY
++    // (a Vulkan loader or a driver; a driver may export only vk_icdGetInstanceProcAddr), 2. a
++    // vkGetInstanceProcAddr already in the process (as SDL3 on Cocoa looks first), 3. the loader names.
++    if (const char* path = std::getenv("DXVK_NATIVE_VULKAN_LIBRARY")) {
++      HMODULE library = LoadLibraryA(path);
++      void* proc = library ? GetProcAddress(library, "vkGetInstanceProcAddr") : nullptr;
++
++      if (library && !proc)
++        proc = GetProcAddress(library, "vk_icdGetInstanceProcAddr");
++
++      if (proc) {
++        Logger::info(str::format("Vulkan: Found vkGetInstanceProcAddr in ", path, " @ 0x", std::hex, reinterpret_cast<uintptr_t>(proc)));
++        return std::make_pair(library, reinterpret_cast<PFN_vkGetInstanceProcAddr>(proc));
++      }
++
++      Logger::err(str::format("Vulkan: DXVK_NATIVE_VULKAN_LIBRARY=", path, ": no vkGetInstanceProcAddr"));
++    }
++
++    if (void* proc = dlsym(RTLD_DEFAULT, "vkGetInstanceProcAddr")) {
++      Logger::info(str::format("Vulkan: Found vkGetInstanceProcAddr in the process @ 0x", std::hex, reinterpret_cast<uintptr_t>(proc)));
++      return std::make_pair(HMODULE(nullptr), reinterpret_cast<PFN_vkGetInstanceProcAddr>(proc));
++    }
++
++    static const std::array<const char*, 3> dllNames = {{
++      "libvulkan.1.dylib",
++      "libvulkan.dylib",
++      "libMoltenVK.dylib",
++    }};
++#else
+     static const std::array<const char*, 2> dllNames = {{
+ #ifdef _WIN32
+       "winevulkan.dll",
+@@ -19,6 +50,7 @@ namespace dxvk::vk {
+       "libvulkan.so.1",
+ #endif
+     }};
++#endif
+ 
+     for (auto dllName : dllNames) {
+       HMODULE library = LoadLibraryA(dllName);

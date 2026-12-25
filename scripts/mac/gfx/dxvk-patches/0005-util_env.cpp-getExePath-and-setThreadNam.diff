@@ -1,0 +1,49 @@
+# DXVK 3.1.1 (b1a1c99ab52b), Mac graphics probe patch 0005, UNTESTED on macOS (written and checked to apply on Linux).
+# util_env.cpp: getExePath and setThreadName for macOS (_NSGetExecutablePath; one-argument pthread_setname_np)
+# Apply in the DXVK source folder: git apply <this file>   (or: patch -p1 < <this file>)
+diff --git a/src/util/util_env.cpp b/src/util/util_env.cpp
+index 556327c..99fa43b 100755
+--- a/src/util/util_env.cpp
++++ b/src/util/util_env.cpp
+@@ -10,6 +10,11 @@
+ #include <sys/sysctl.h>
+ #include <unistd.h>
+ #include <limits.h>
++#elif defined(__APPLE__)
++#include <mach-o/dyld.h>
++#include <limits.h>
++#include <stdlib.h>
++#include <pthread.h>
+ #endif
+ 
+ #include "util_env.h"
+@@ -113,6 +118,17 @@ namespace dxvk::env {
+     }
+ 
+     return std::string(exePath);
++#elif defined(__APPLE__)
++    char raw[PATH_MAX] = {};
++    uint32_t size = sizeof(raw);
++
++    if (_NSGetExecutablePath(raw, &size) != 0)
++      return "";
++
++    char resolved[PATH_MAX] = {};
++    return std::string(realpath(raw, resolved) ? resolved : raw);
++#else
++    return "";
+ #endif
+   }
+   
+@@ -136,7 +152,11 @@ namespace dxvk::env {
+ #else
+     std::array<char, 16> posixName = {};
+     dxvk::str::strlcpy(posixName.data(), name.c_str(), 16);
++#ifdef __APPLE__
++    ::pthread_setname_np(posixName.data());
++#else
+     ::pthread_setname_np(pthread_self(), posixName.data());
++#endif
+ #endif
+   }
+ 

@@ -71,5 +71,9 @@ you commit if you like.
 - `mac-test.sh`: the script (bash 3.2 and BSD tools, as on macOS; also runs on Linux).
 - `probes/`: the C probes, each a separate program (and `gencode.awk`, the code generator of step S8).
 - `SESSION-TASK.md`: the brief of the session that wrote version 2.
+- `SESSION-TASK-3.md`: the brief for the first session of the port itself: the graphics probe (stage M1 of
+  `docs/plans/2026-12-mac-plan.md`). Written on Linux, not yet carried out.
+- `gfx/`: the graphics probe that brief uses (a Vulkan capability dump, a Direct3D 9 probe through DXVK, build and
+  run scripts, Linux reference outputs). Its own `README.md` explains it. It has run on Linux only.
 - `reference/`: outputs from a Linux x86-64 machine that the Mac's are compared with.
 - `toolkit-port/`: the minimal port headers step S5 compiles the toolkit runtime with.

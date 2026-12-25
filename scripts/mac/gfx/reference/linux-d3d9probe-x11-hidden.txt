@@ -1,0 +1,745 @@
+D3D9PROBE_VERSION=2
+INFO arch=x86_64
+INFO DXVK_WSI_DRIVER=SDL3
+STEP 00 vulkan_library INFO none named: DXVK and SDL3 find Vulkan by their own names
+STEP 01 direct3dcreate9 PASS object made (63.2 ms)
+INFO adapter_count=1
+INFO adapter0.description=AMD Radeon RX 6700 XT
+INFO adapter0.driver=aticfx64.dll
+INFO adapter0.vendor=0x1002 device=0x73df subsys=0x00000000 revision=0
+INFO adapter0.driver_version=32767.65535.65535.65535
+INFO adapter0.monitor=non-null
+STEP 02 adapter PASS adapters 1, GetAdapterIdentifier hr=0x00000000
+CAPS HAL.DeviceType=1
+CAPS HAL.Caps=0x00020000
+CAPS HAL.Caps2=0x60020000
+CAPS HAL.Caps3=0x000003a0
+CAPS HAL.PresentationIntervals=0x8000000f
+CAPS HAL.CursorCaps=0x00000001
+CAPS HAL.DevCaps=0x001bbef0
+CAPS HAL.PrimitiveMiscCaps=0x003fcff2
+CAPS HAL.RasterCaps=0x0f732191
+CAPS HAL.ZCmpCaps=0x000000ff
+CAPS HAL.SrcBlendCaps=0x00003fff
+CAPS HAL.DestBlendCaps=0x00003fff
+CAPS HAL.AlphaCmpCaps=0x000000ff
+CAPS HAL.ShadeCaps=0x00084208
+CAPS HAL.TextureCaps=0x0001ecc5
+CAPS HAL.TextureFilterCaps=0x07030700
+CAPS HAL.CubeTextureFilterCaps=0x07030700
+CAPS HAL.VolumeTextureFilterCaps=0x07030700
+CAPS HAL.TextureAddressCaps=0x0000003f
+CAPS HAL.VolumeTextureAddressCaps=0x0000003f
+CAPS HAL.LineCaps=0x0000003f
+CAPS HAL.MaxTextureWidth=16384
+CAPS HAL.MaxTextureHeight=16384
+CAPS HAL.MaxVolumeExtent=8192
+CAPS HAL.MaxTextureRepeat=8192
+CAPS HAL.MaxTextureAspectRatio=8192
+CAPS HAL.MaxAnisotropy=16
+CAPS HAL.MaxVertexW=1e+10
+CAPS HAL.GuardBandLeft=-32768
+CAPS HAL.GuardBandTop=-32768
+CAPS HAL.GuardBandRight=32768
+CAPS HAL.GuardBandBottom=32768
+CAPS HAL.ExtentsAdjust=0
+CAPS HAL.StencilCaps=0x000001ff
+CAPS HAL.FVFCaps=0x00100008
+CAPS HAL.TextureOpCaps=0x03ffffff
+CAPS HAL.MaxTextureBlendStages=8
+CAPS HAL.MaxSimultaneousTextures=8
+CAPS HAL.VertexProcessingCaps=0x0000017b
+CAPS HAL.MaxActiveLights=8
+CAPS HAL.MaxUserClipPlanes=6
+CAPS HAL.MaxVertexBlendMatrices=4
+CAPS HAL.MaxVertexBlendMatrixIndex=0
+CAPS HAL.MaxPointSize=255.875
+CAPS HAL.MaxPrimitiveCount=5592405
+CAPS HAL.MaxVertexIndex=16777215
+CAPS HAL.MaxStreams=16
+CAPS HAL.MaxStreamStride=508
+CAPS HAL.VertexShaderVersion=0xfffe0300
+CAPS HAL.MaxVertexShaderConst=256
+CAPS HAL.PixelShaderVersion=0xffff0300
+CAPS HAL.PixelShader1xMaxValue=3.40282e+38
+CAPS HAL.DevCaps2=0x00000051
+CAPS HAL.MaxNpatchTessellationLevel=0
+CAPS HAL.MasterAdapterOrdinal=0
+CAPS HAL.AdapterOrdinalInGroup=0
+CAPS HAL.NumberOfAdaptersInGroup=1
+CAPS HAL.DeclTypes=0x000003ff
+CAPS HAL.NumSimultaneousRTs=4
+CAPS HAL.StretchRectFilterCaps=0x03000300
+CAPS HAL.VS20Caps.Caps=0x00000001
+CAPS HAL.VS20Caps.DynamicFlowControlDepth=24
+CAPS HAL.VS20Caps.NumTemps=32
+CAPS HAL.VS20Caps.StaticFlowControlDepth=4
+CAPS HAL.PS20Caps.Caps=0x0000001f
+CAPS HAL.PS20Caps.DynamicFlowControlDepth=24
+CAPS HAL.PS20Caps.NumTemps=32
+CAPS HAL.PS20Caps.StaticFlowControlDepth=4
+CAPS HAL.PS20Caps.NumInstructionSlots=512
+CAPS HAL.VertexTextureFilterCaps=0x03000300
+CAPS HAL.MaxVShaderInstructionsExecuted=4294967295
+CAPS HAL.MaxPShaderInstructionsExecuted=4294967295
+CAPS HAL.MaxVertexShader30InstructionSlots=32768
+CAPS HAL.MaxPixelShader30InstructionSlots=32768
+STEP 03 caps_hal PASS hr=0x00000000 vs 3.0 ps 3.0 (the game needs 3.0)
+STEP 04 caps_ref INFO GetDeviceCaps(REF) hr=0x00000000 (the game asks it; no right answer)
+INFO display_mode=1280x720 60 Hz X8R8G8B8
+INFO mode_count.X8R8G8B8=1
+INFO mode_count.A8R8G8B8=0
+INFO mode_count.R5G6B5=0
+INFO mode_count.A2R10G10B10=1
+INFO mode_count.X1R5G5B5=0
+INFO mode.X8R8G8B8.0=1280x720 60 Hz hr=0x00000000
+STEP 05 display_modes PASS GetAdapterDisplayMode hr=0x00000000, 1 X8R8G8B8 modes
+NEED CheckDeviceFormat usage 1 TEXTURE A8R8G8B8 -> ok
+NEED CheckDeviceFormat usage 1 TEXTURE A16B16G16R16F -> ok
+NEED CheckDeviceFormat usage 1 TEXTURE R32F -> ok
+NEED CheckDeviceFormat usage 1 TEXTURE G16R16F -> ok
+NEED CheckDeviceFormat usage 1 TEXTURE NULL -> ok
+NEED CheckDeviceFormat usage 2 TEXTURE D24S8 -> ok
+NEED CheckDeviceFormat usage 2 SURFACE D24S8 -> ok
+NEED CheckDeviceFormat usage 0 TEXTURE DXT1 -> ok
+NEED CheckDeviceFormat usage 0 TEXTURE DXT3 -> ok
+NEED CheckDeviceFormat usage 0 TEXTURE DXT5 -> ok
+NEED CheckDeviceFormat usage 0 TEXTURE ATI2 -> ok
+NEED CheckDeviceFormat usage 0 CUBETEXTURE DXT1 -> ok
+NEED CheckDeviceFormat usage 0 VOLUMETEXTURE A8 -> ok
+NEED CheckDeviceFormat usage 200 TEXTURE A8 -> ok
+INFO CHECKMS A16B16G16R16F windowed 1 ms 0 quality_levels=1
+INFO CHECKMS A16B16G16R16F windowed 1 ms 1 quality_levels=5
+INFO CHECKMS A16B16G16R16F windowed 1 ms 2 quality_levels=1
+INFO CHECKMS A16B16G16R16F windowed 1 ms 4 quality_levels=1
+INFO CHECKMS A16B16G16R16F windowed 1 ms 8 quality_levels=1
+INFO CHECKMS A16B16G16R16F windowed 1 ms 16 quality_levels=1
+INFO CHECKMS A1R5G5B5 windowed 1 ms 0 quality_levels=1
+INFO CHECKMS A1R5G5B5 windowed 1 ms 1 quality_levels=5
+INFO CHECKMS A1R5G5B5 windowed 1 ms 2 quality_levels=1
+INFO CHECKMS A1R5G5B5 windowed 1 ms 4 quality_levels=1
+INFO CHECKMS A1R5G5B5 windowed 1 ms 8 quality_levels=1
+INFO CHECKMS A1R5G5B5 windowed 1 ms 16 quality_levels=1
+INFO CHECKMS A2R10G10B10 windowed 0 ms 0 quality_levels=1
+INFO CHECKMS A2R10G10B10 windowed 0 ms 1 quality_levels=5
+INFO CHECKMS A2R10G10B10 windowed 0 ms 2 quality_levels=1
+INFO CHECKMS A2R10G10B10 windowed 0 ms 4 quality_levels=1
+INFO CHECKMS A2R10G10B10 windowed 0 ms 8 quality_levels=1
+INFO CHECKMS A2R10G10B10 windowed 0 ms 16 quality_levels=1
+INFO CHECKMS A8R8G8B8 windowed 0 ms 0 quality_levels=1
+INFO CHECKMS A8R8G8B8 windowed 0 ms 1 quality_levels=5
+INFO CHECKMS A8R8G8B8 windowed 0 ms 2 quality_levels=1
+INFO CHECKMS A8R8G8B8 windowed 0 ms 4 quality_levels=1
+INFO CHECKMS A8R8G8B8 windowed 0 ms 8 quality_levels=1
+INFO CHECKMS A8R8G8B8 windowed 0 ms 16 quality_levels=1
+INFO CHECKMS A8R8G8B8 windowed 1 ms 0 quality_levels=1
+INFO CHECKMS A8R8G8B8 windowed 1 ms 1 quality_levels=5
+INFO CHECKMS A8R8G8B8 windowed 1 ms 2 quality_levels=1
+INFO CHECKMS A8R8G8B8 windowed 1 ms 4 quality_levels=1
+INFO CHECKMS A8R8G8B8 windowed 1 ms 8 quality_levels=1
+INFO CHECKMS A8R8G8B8 windowed 1 ms 16 quality_levels=1
+INFO CHECKMS D16 windowed 0 ms 0 quality_levels=1
+INFO CHECKMS D16 windowed 0 ms 1 quality_levels=5
+INFO CHECKMS D16 windowed 0 ms 2 quality_levels=1
+INFO CHECKMS D16 windowed 0 ms 4 quality_levels=1
+INFO CHECKMS D16 windowed 0 ms 8 quality_levels=1
+INFO CHECKMS D16 windowed 0 ms 16 quality_levels=1
+INFO CHECKMS D16 windowed 1 ms 0 quality_levels=1
+INFO CHECKMS D16 windowed 1 ms 1 quality_levels=5
+INFO CHECKMS D16 windowed 1 ms 2 quality_levels=1
+INFO CHECKMS D16 windowed 1 ms 4 quality_levels=1
+INFO CHECKMS D16 windowed 1 ms 8 quality_levels=1
+INFO CHECKMS D16 windowed 1 ms 16 quality_levels=1
+INFO CHECKMS D24S8 windowed 0 ms 0 quality_levels=1
+INFO CHECKMS D24S8 windowed 0 ms 1 quality_levels=5
+INFO CHECKMS D24S8 windowed 0 ms 2 quality_levels=1
+INFO CHECKMS D24S8 windowed 0 ms 4 quality_levels=1
+INFO CHECKMS D24S8 windowed 0 ms 8 quality_levels=1
+INFO CHECKMS D24S8 windowed 0 ms 16 quality_levels=1
+INFO CHECKMS D24S8 windowed 1 ms 0 quality_levels=1
+INFO CHECKMS D24S8 windowed 1 ms 1 quality_levels=5
+INFO CHECKMS D24S8 windowed 1 ms 2 quality_levels=1
+INFO CHECKMS D24S8 windowed 1 ms 4 quality_levels=1
+INFO CHECKMS D24S8 windowed 1 ms 8 quality_levels=1
+INFO CHECKMS D24S8 windowed 1 ms 16 quality_levels=1
+INFO CHECKMS D24X8 windowed 0 ms 0 quality_levels=1
+INFO CHECKMS D24X8 windowed 0 ms 1 quality_levels=5
+INFO CHECKMS D24X8 windowed 0 ms 2 quality_levels=1
+INFO CHECKMS D24X8 windowed 0 ms 4 quality_levels=1
+INFO CHECKMS D24X8 windowed 0 ms 8 quality_levels=1
+INFO CHECKMS D24X8 windowed 0 ms 16 quality_levels=1
+INFO CHECKMS D24X8 windowed 1 ms 0 quality_levels=1
+INFO CHECKMS D24X8 windowed 1 ms 1 quality_levels=5
+INFO CHECKMS D24X8 windowed 1 ms 2 quality_levels=1
+INFO CHECKMS D24X8 windowed 1 ms 4 quality_levels=1
+INFO CHECKMS D24X8 windowed 1 ms 8 quality_levels=1
+INFO CHECKMS D24X8 windowed 1 ms 16 quality_levels=1
+INFO CHECKMS G16R16F windowed 1 ms 0 quality_levels=1
+INFO CHECKMS G16R16F windowed 1 ms 1 quality_levels=5
+INFO CHECKMS G16R16F windowed 1 ms 2 quality_levels=1
+INFO CHECKMS G16R16F windowed 1 ms 4 quality_levels=1
+INFO CHECKMS G16R16F windowed 1 ms 8 quality_levels=1
+INFO CHECKMS G16R16F windowed 1 ms 16 quality_levels=1
+INFO CHECKMS R5G6B5 windowed 1 ms 0 quality_levels=1
+INFO CHECKMS R5G6B5 windowed 1 ms 1 quality_levels=5
+INFO CHECKMS R5G6B5 windowed 1 ms 2 quality_levels=1
+INFO CHECKMS R5G6B5 windowed 1 ms 4 quality_levels=1
+INFO CHECKMS R5G6B5 windowed 1 ms 8 quality_levels=1
+INFO CHECKMS R5G6B5 windowed 1 ms 16 quality_levels=1
+INFO CHECKMS X1R5G5B5 windowed 1 ms 0 quality_levels=1
+INFO CHECKMS X1R5G5B5 windowed 1 ms 1 quality_levels=5
+INFO CHECKMS X1R5G5B5 windowed 1 ms 2 quality_levels=1
+INFO CHECKMS X1R5G5B5 windowed 1 ms 4 quality_levels=1
+INFO CHECKMS X1R5G5B5 windowed 1 ms 8 quality_levels=1
+INFO CHECKMS X1R5G5B5 windowed 1 ms 16 quality_levels=1
+INFO CHECKMS X8R8G8B8 windowed 0 ms 0 quality_levels=1
+INFO CHECKMS X8R8G8B8 windowed 0 ms 1 quality_levels=5
+INFO CHECKMS X8R8G8B8 windowed 0 ms 2 quality_levels=1
+INFO CHECKMS X8R8G8B8 windowed 0 ms 4 quality_levels=1
+INFO CHECKMS X8R8G8B8 windowed 0 ms 8 quality_levels=1
+INFO CHECKMS X8R8G8B8 windowed 0 ms 16 quality_levels=1
+INFO CHECKMS X8R8G8B8 windowed 1 ms 0 quality_levels=1
+INFO CHECKMS X8R8G8B8 windowed 1 ms 1 quality_levels=5
+INFO CHECKMS X8R8G8B8 windowed 1 ms 2 quality_levels=1
+INFO CHECKMS X8R8G8B8 windowed 1 ms 4 quality_levels=1
+INFO CHECKMS X8R8G8B8 windowed 1 ms 8 quality_levels=1
+INFO CHECKMS X8R8G8B8 windowed 1 ms 16 quality_levels=1
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A1R5G5B5 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A1R5G5B5 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A1R5G5B5 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A2R10G10B10 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A2R10G10B10 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A2R10G10B10 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A8R8G8B8 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A8R8G8B8 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target A8R8G8B8 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target R5G6B5 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target R5G6B5 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target R5G6B5 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target X1R5G5B5 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target X1R5G5B5 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target X1R5G5B5 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target X8R8G8B8 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target X8R8G8B8 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt A2R10G10B10 target X8R8G8B8 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target A1R5G5B5 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target A1R5G5B5 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target A1R5G5B5 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target A8R8G8B8 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target A8R8G8B8 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target A8R8G8B8 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target R5G6B5 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target R5G6B5 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target R5G6B5 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target X1R5G5B5 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target X1R5G5B5 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target X1R5G5B5 depth D24X8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target X8R8G8B8 depth D16 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target X8R8G8B8 depth D24S8 -> ok
+Q CHECKDSMATCH adapterfmt X8R8G8B8 target X8R8G8B8 depth D24X8 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 2 rtype SURFACE fmt D15S1 -> no
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 2 rtype SURFACE fmt D16 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 2 rtype SURFACE fmt D24S8 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 2 rtype SURFACE fmt D24X4S4 -> no
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 2 rtype SURFACE fmt D24X8 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 2 rtype SURFACE fmt D32 -> no
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 80000 rtype TEXTURE fmt A1R5G5B5 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 80000 rtype TEXTURE fmt A2R10G10B10 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 80000 rtype TEXTURE fmt A8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 80000 rtype TEXTURE fmt R5G6B5 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 80000 rtype TEXTURE fmt X1R5G5B5 -> ok
+Q CHECKFORMAT adapterfmt A2R10G10B10 usage 80000 rtype TEXTURE fmt X8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A16B16G16R16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A1R5G5B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A2B10G10R10 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A2R10G10B10 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A4R4G4B4 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A8B8G8R8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A8L8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt A8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt DXT1 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt G16R16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt GRGB -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt L16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt L8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt Q8W8V8U8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt R5G6B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt R8G8B8 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt RGBG -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt UYVY -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt V16U16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt V8U8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt X1R5G5B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt X8B8G8R8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt X8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt YUY2 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt110 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt117 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt27 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt29 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt30 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt40 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt41 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt52 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt61 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt62 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype CUBETEXTURE fmt fmt67 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype SURFACE fmt ATOC -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype SURFACE fmt NVDB -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt A1R5G5B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt A4R4G4B4 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt A8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt A8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt R5G6B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt R8G8B8 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt X1R5G5B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt X8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt fmt27 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt fmt40 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 0 rtype VOLUMETEXTURE fmt fmt41 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 1 rtype TEXTURE fmt G16R16F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 1 rtype TEXTURE fmt NULL -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 1 rtype TEXTURE fmt R16F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 100000 rtype TEXTURE fmt A32B32G32R32F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype SURFACE fmt D15S1 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype SURFACE fmt D16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype SURFACE fmt D24S8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype SURFACE fmt D24X4S4 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype SURFACE fmt D24X8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype SURFACE fmt D32 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype TEXTURE fmt D16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype TEXTURE fmt D24S8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype TEXTURE fmt DF16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 2 rtype TEXTURE fmt DF24 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 20001 rtype TEXTURE fmt A16B16G16R16F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 20001 rtype TEXTURE fmt G16R16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 20001 rtype TEXTURE fmt G16R16F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt A16B16G16R16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt A16B16G16R16F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt A32B32G32R32F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt A4R4G4B4 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt A8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt A8L8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt A8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt ATI2 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt D16 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt D24S8 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt DXT1 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt DXT3 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt DXT5 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt G16R16 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt G16R16F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt L8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt R16F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt R32F -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt R5G6B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt R8G8B8 -> no
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 400 rtype TEXTURE fmt X8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 80000 rtype TEXTURE fmt A1R5G5B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 80000 rtype TEXTURE fmt A8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 80000 rtype TEXTURE fmt R5G6B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 80000 rtype TEXTURE fmt X1R5G5B5 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 80000 rtype TEXTURE fmt X8R8G8B8 -> ok
+Q CHECKFORMAT adapterfmt X8R8G8B8 usage 80001 rtype SURFACE fmt A16B16G16R16F -> ok
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 0 -> ok
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 1 -> ok
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 10 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 11 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 12 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 13 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 14 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 15 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 16 -> ok
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 2 -> ok
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 3 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 4 -> ok
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 5 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 6 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 7 -> no
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 8 -> ok
+Q CHECKMS fmt A16B16G16R16F windowed 1 ms 9 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 0 -> ok
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 1 -> ok
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 10 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 11 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 12 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 13 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 14 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 15 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 16 -> ok
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 2 -> ok
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 3 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 4 -> ok
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 5 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 6 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 7 -> no
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 8 -> ok
+Q CHECKMS fmt A1R5G5B5 windowed 1 ms 9 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 0 -> ok
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 1 -> ok
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 10 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 11 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 12 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 13 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 14 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 15 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 16 -> ok
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 2 -> ok
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 3 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 4 -> ok
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 5 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 6 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 7 -> no
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 8 -> ok
+Q CHECKMS fmt A2R10G10B10 windowed 0 ms 9 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 0 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 1 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 10 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 11 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 12 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 13 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 14 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 15 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 16 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 2 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 3 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 4 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 5 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 6 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 7 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 8 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 0 ms 9 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 0 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 1 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 10 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 11 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 12 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 13 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 14 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 15 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 16 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 2 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 3 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 4 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 5 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 6 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 7 -> no
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 8 -> ok
+Q CHECKMS fmt A8R8G8B8 windowed 1 ms 9 -> no
+Q CHECKMS fmt D16 windowed 0 ms 0 -> ok
+Q CHECKMS fmt D16 windowed 0 ms 1 -> ok
+Q CHECKMS fmt D16 windowed 0 ms 10 -> no
+Q CHECKMS fmt D16 windowed 0 ms 11 -> no
+Q CHECKMS fmt D16 windowed 0 ms 12 -> no
+Q CHECKMS fmt D16 windowed 0 ms 13 -> no
+Q CHECKMS fmt D16 windowed 0 ms 14 -> no
+Q CHECKMS fmt D16 windowed 0 ms 15 -> no
+Q CHECKMS fmt D16 windowed 0 ms 16 -> ok
+Q CHECKMS fmt D16 windowed 0 ms 2 -> ok
+Q CHECKMS fmt D16 windowed 0 ms 3 -> no
+Q CHECKMS fmt D16 windowed 0 ms 4 -> ok
+Q CHECKMS fmt D16 windowed 0 ms 5 -> no
+Q CHECKMS fmt D16 windowed 0 ms 6 -> no
+Q CHECKMS fmt D16 windowed 0 ms 7 -> no
+Q CHECKMS fmt D16 windowed 0 ms 8 -> ok
+Q CHECKMS fmt D16 windowed 0 ms 9 -> no
+Q CHECKMS fmt D16 windowed 1 ms 0 -> ok
+Q CHECKMS fmt D16 windowed 1 ms 1 -> ok
+Q CHECKMS fmt D16 windowed 1 ms 10 -> no
+Q CHECKMS fmt D16 windowed 1 ms 11 -> no
+Q CHECKMS fmt D16 windowed 1 ms 12 -> no
+Q CHECKMS fmt D16 windowed 1 ms 13 -> no
+Q CHECKMS fmt D16 windowed 1 ms 14 -> no
+Q CHECKMS fmt D16 windowed 1 ms 15 -> no
+Q CHECKMS fmt D16 windowed 1 ms 16 -> ok
+Q CHECKMS fmt D16 windowed 1 ms 2 -> ok
+Q CHECKMS fmt D16 windowed 1 ms 3 -> no
+Q CHECKMS fmt D16 windowed 1 ms 4 -> ok
+Q CHECKMS fmt D16 windowed 1 ms 5 -> no
+Q CHECKMS fmt D16 windowed 1 ms 6 -> no
+Q CHECKMS fmt D16 windowed 1 ms 7 -> no
+Q CHECKMS fmt D16 windowed 1 ms 8 -> ok
+Q CHECKMS fmt D16 windowed 1 ms 9 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 0 -> ok
+Q CHECKMS fmt D24S8 windowed 0 ms 1 -> ok
+Q CHECKMS fmt D24S8 windowed 0 ms 10 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 11 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 12 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 13 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 14 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 15 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 16 -> ok
+Q CHECKMS fmt D24S8 windowed 0 ms 2 -> ok
+Q CHECKMS fmt D24S8 windowed 0 ms 3 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 4 -> ok
+Q CHECKMS fmt D24S8 windowed 0 ms 5 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 6 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 7 -> no
+Q CHECKMS fmt D24S8 windowed 0 ms 8 -> ok
+Q CHECKMS fmt D24S8 windowed 0 ms 9 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 0 -> ok
+Q CHECKMS fmt D24S8 windowed 1 ms 1 -> ok
+Q CHECKMS fmt D24S8 windowed 1 ms 10 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 11 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 12 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 13 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 14 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 15 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 16 -> ok
+Q CHECKMS fmt D24S8 windowed 1 ms 2 -> ok
+Q CHECKMS fmt D24S8 windowed 1 ms 3 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 4 -> ok
+Q CHECKMS fmt D24S8 windowed 1 ms 5 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 6 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 7 -> no
+Q CHECKMS fmt D24S8 windowed 1 ms 8 -> ok
+Q CHECKMS fmt D24S8 windowed 1 ms 9 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 0 -> ok
+Q CHECKMS fmt D24X8 windowed 0 ms 1 -> ok
+Q CHECKMS fmt D24X8 windowed 0 ms 10 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 11 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 12 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 13 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 14 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 15 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 16 -> ok
+Q CHECKMS fmt D24X8 windowed 0 ms 2 -> ok
+Q CHECKMS fmt D24X8 windowed 0 ms 3 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 4 -> ok
+Q CHECKMS fmt D24X8 windowed 0 ms 5 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 6 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 7 -> no
+Q CHECKMS fmt D24X8 windowed 0 ms 8 -> ok
+Q CHECKMS fmt D24X8 windowed 0 ms 9 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 0 -> ok
+Q CHECKMS fmt D24X8 windowed 1 ms 1 -> ok
+Q CHECKMS fmt D24X8 windowed 1 ms 10 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 11 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 12 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 13 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 14 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 15 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 16 -> ok
+Q CHECKMS fmt D24X8 windowed 1 ms 2 -> ok
+Q CHECKMS fmt D24X8 windowed 1 ms 3 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 4 -> ok
+Q CHECKMS fmt D24X8 windowed 1 ms 5 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 6 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 7 -> no
+Q CHECKMS fmt D24X8 windowed 1 ms 8 -> ok
+Q CHECKMS fmt D24X8 windowed 1 ms 9 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 0 -> ok
+Q CHECKMS fmt G16R16F windowed 1 ms 1 -> ok
+Q CHECKMS fmt G16R16F windowed 1 ms 10 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 11 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 12 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 13 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 14 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 15 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 16 -> ok
+Q CHECKMS fmt G16R16F windowed 1 ms 2 -> ok
+Q CHECKMS fmt G16R16F windowed 1 ms 3 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 4 -> ok
+Q CHECKMS fmt G16R16F windowed 1 ms 5 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 6 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 7 -> no
+Q CHECKMS fmt G16R16F windowed 1 ms 8 -> ok
+Q CHECKMS fmt G16R16F windowed 1 ms 9 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 0 -> ok
+Q CHECKMS fmt R5G6B5 windowed 1 ms 1 -> ok
+Q CHECKMS fmt R5G6B5 windowed 1 ms 10 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 11 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 12 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 13 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 14 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 15 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 16 -> ok
+Q CHECKMS fmt R5G6B5 windowed 1 ms 2 -> ok
+Q CHECKMS fmt R5G6B5 windowed 1 ms 3 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 4 -> ok
+Q CHECKMS fmt R5G6B5 windowed 1 ms 5 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 6 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 7 -> no
+Q CHECKMS fmt R5G6B5 windowed 1 ms 8 -> ok
+Q CHECKMS fmt R5G6B5 windowed 1 ms 9 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 0 -> ok
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 1 -> ok
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 10 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 11 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 12 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 13 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 14 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 15 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 16 -> ok
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 2 -> ok
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 3 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 4 -> ok
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 5 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 6 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 7 -> no
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 8 -> ok
+Q CHECKMS fmt X1R5G5B5 windowed 1 ms 9 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 0 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 1 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 10 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 11 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 12 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 13 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 14 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 15 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 16 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 2 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 3 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 4 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 5 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 6 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 7 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 8 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 0 ms 9 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 0 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 1 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 10 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 11 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 12 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 13 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 14 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 15 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 16 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 2 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 3 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 4 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 5 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 6 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 7 -> no
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 8 -> ok
+Q CHECKMS fmt X8R8G8B8 windowed 1 ms 9 -> no
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer A1R5G5B5 windowed 0 -> no
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer A1R5G5B5 windowed 1 -> ok
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer A2R10G10B10 windowed 0 -> ok
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer A2R10G10B10 windowed 1 -> no
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer A8R8G8B8 windowed 0 -> no
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer A8R8G8B8 windowed 1 -> ok
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer R5G6B5 windowed 0 -> no
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer R5G6B5 windowed 1 -> ok
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer X1R5G5B5 windowed 0 -> no
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer X1R5G5B5 windowed 1 -> ok
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer X8R8G8B8 windowed 0 -> no
+Q CHECKTYPE adapterfmt A2R10G10B10 backbuffer X8R8G8B8 windowed 1 -> ok
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer A1R5G5B5 windowed 0 -> no
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer A1R5G5B5 windowed 1 -> ok
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer A2R10G10B10 windowed 0 -> no
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer A2R10G10B10 windowed 1 -> no
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer A8R8G8B8 windowed 0 -> ok
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer A8R8G8B8 windowed 1 -> ok
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer R5G6B5 windowed 0 -> no
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer R5G6B5 windowed 1 -> ok
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer X1R5G5B5 windowed 0 -> no
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer X1R5G5B5 windowed 1 -> ok
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer X8R8G8B8 windowed 0 -> ok
+Q CHECKTYPE adapterfmt X8R8G8B8 backbuffer X8R8G8B8 windowed 1 -> ok
+STEP 06 adapter_questions INFO 434 questions printed as Q lines (105 CheckDeviceFormat); compare them with the reference
+STEP 07 formats_the_game_needs PASS 0 of 14 not offered (NEED lines)
+STEP 08 window PASS SDL video driver x11, 320x240, hidden, pixel density 1.00, display scale 1.00
+STEP 09 device_ref_1x1 INFO CreateDevice(REF, 0x40, 1x1 X8R8G8B8) -> 0x00000000 (22.6 ms; the game makes it first)
+STEP 10 device_hal PASS CreateDevice(HAL, 0x52, 320x240 A8R8G8B8, auto depth D24S8, windowed, IMMEDIATE) -> 0x00000000 (17.4 ms)
+--- step 11 clear
+    picture 11-clear.ppm 320x240 checksum 52316dc5
+    (  0,  0) corner         read 0x204080 want 0x204080 ok
+    (319,239) corner         read 0x204080 want 0x204080 ok
+    (160,120) centre         read 0x204080 want 0x204080 ok
+STEP 11 clear PASS (37.1 ms)
+--- step 12 ff_triangle
+    picture 12-ff_triangle.ppm 320x240 checksum 54933305
+    (160,120) inside         read 0xff0000 want 0xff0000 ok
+    (  4,236) outside        read 0x204080 want 0x204080 ok
+STEP 12 ff_triangle PASS (33.2 ms)
+--- step 13 sm2_textured_quad
+    first draw with a new shader pair: 13.268 ms to complete; the same draw again: 8.153 ms (8.159 ms wall)
+    picture 13-sm2_textured_quad.ppm 320x240 checksum 3347edc5
+    ( 96, 72) TL red         read 0xff0000 want 0xff0000 ok
+    (224, 72) TR green       read 0x00ff00 want 0x00ff00 ok
+    ( 96,168) BL blue        read 0x0000ff want 0x0000ff ok
+    (224,168) BR white       read 0xffffff want 0xffffff ok
+    (  3,  3) outside        read 0x204080 want 0x204080 ok
+STEP 13 sm2_textured_quad PASS (53.8 ms)
+--- step 14 sm3_gradient
+    first draw with a new shader pair: 11.821 ms to complete
+    picture 14-sm3_gradient.ppm 320x240 checksum f6d9b345
+    (  0,120) left edge      read 0x008000 want 0x008000 ok
+    (319,120) right edge     read 0xfe80fe want 0xff80ff ok
+    (160,120) middle         read 0x808080 want 0x808080 ok
+STEP 14 sm3_gradient PASS (27.7 ms)
+--- step 15 instancing
+    picture 15-instancing.ppm 320x240 checksum 9c075cc5
+    ( 80, 60) instance 0     read 0xff0000 want 0xff0000 ok
+    (240, 60) instance 1     read 0x00ff00 want 0x00ff00 ok
+    ( 80,180) instance 2     read 0x0000ff want 0x0000ff ok
+    (240,180) instance 3     read 0xffff00 want 0xffff00 ok
+    (160,120) between        read 0x204080 want 0x204080 ok
+STEP 15 instancing PASS (26.3 ms)
+--- step 16 float_targets
+    A16B16G16R16F: ColorFill hr=0x00000000 draw hr=0x00000000 readback hr=0x00000000 right half (drawn) = 2.5 -1 0.25 1; left half (ColorFill) = 1 0 0.502 1 -> ok
+    G16R16F: ColorFill hr=0x00000000 draw hr=0x00000000 readback hr=0x00000000 right half (drawn) = 2.5 -1 0 0; left half (ColorFill) = 1 0 0 0 -> ok
+    R32F: ColorFill hr=0x00000000 draw hr=0x00000000 readback hr=0x00000000 right half (drawn) = 2.5 0 0 0; left half (ColorFill) = 1 0 0 0 -> ok
+    (want: drawn 2.5 -1 0.25 1 for the channels the format has; ColorFill red channel 1.0)
+STEP 16 float_targets PASS (60.0 ms)
+--- step 17 depth_texture_compare
+    CreateTexture(256x256, DEPTHSTENCIL, D24S8) -> 0x00000000
+    CreateTexture(256x256, RENDERTARGET, NULL) -> 0x00000000
+    picture 17-depth_compare.ppm 320x240 checksum 1e1f9fc5
+    left (stored 0.25, compare 0.5) read 0x000000; right (stored 0.75) read 0xffffff
+    (want: one side black, the other white: a comparison result, not a depth value)
+STEP 17 depth_texture_compare PASS (18.0 ms)
+--- step 18 block_textures
+    DXT1: 8x8, LockRect pitch 16, first block read back 00 f8 00 00 00 00 00 00 | 00 00
+    DXT3: 8x8, LockRect pitch 32, first block read back 88 88 88 88 88 88 88 88 | e0 07
+    DXT5: 8x8, LockRect pitch 32, first block read back 40 00 00 00 00 00 00 00 | 1f 00
+    ATI2: 8x8, LockRect pitch 8, first block read back c0 00 00 00 00 00 00 00 | 40 00
+    picture 18-block_textures.ppm 320x240 checksum ed6e71c5
+    ( 40, 60) DXT1           read 0xff0000 want 0xff0000 ok
+    ( 40,180) alpha          read 0xffffff want 0xffffff ok
+    (120, 60) DXT3           read 0x00ff00 want 0x00ff00 ok
+    (120,180) alpha          read 0x888888 want 0x888888 ok
+    (200, 60) DXT5           read 0x0000ff want 0x0000ff ok
+    (200,180) alpha          read 0x404040 want 0x404040 ok
+    (280, 60) ATI2           read 0x40c0ff want 0x40c0ff ok
+    (280,180) alpha          read 0xffffff want 0xffffff ok
+STEP 18 block_textures PASS (25.7 ms)
+--- step 19 stretchrect_colorfill
+    picture 19-stretchrect.ppm 320x240 checksum 3a8cdf65
+    ( 40, 30) point TL       read 0xff0000 want 0xff0000 ok
+    (120, 90) point BR       read 0xffffff want 0xffffff ok
+    (200,150) linear TL      read 0xff0000 want 0xff0000 ok
+    (280,210) linear BR      read 0xffffff want 0xffffff ok
+    (200, 30) copy TL        read 0xff0000 want 0xff0000 ok
+    (280, 90) copy BR        read 0xffffff want 0xffffff ok
+    ( 40,210) untouched      read 0x204080 want 0x204080 ok
+STEP 19 stretchrect_colorfill PASS (32.6 ms)
+--- step 20 queries
+    occlusion: GetData hr=0x00000000 after 267575 polls (24.428 ms), 19200 samples, rectangle has 19200 pixels
+    event query: 8.411 ms
+STEP 20 queries PASS (32.9 ms)
+--- step 21 dynamic_vb
+    picture 21-dynamic_vb.ppm 320x240 checksum 09b235c5
+    64 stripes, 0 wrong
+STEP 21 dynamic_vb PASS (35.0 ms)
+--- step 22 present_immediate
+    immediate: 120 frames in 1703.4 ms; frame ms min 2.076 median 10.399 p99 27.816 max 28.763; failures 0
+TIMING immediate frames=120 total_ms=1703.4 median_ms=10.399 p99_ms=27.816 max_ms=28.763
+STEP 22 present_immediate PASS 120 frames
+--- step 23 reset
+    Reset to 480x272 interval IMMEDIATE -> 0x00000000 (5.918 ms)
+    back buffer after Reset: 480x272 A8R8G8B8
+    picture 23-clear.ppm 480x272 checksum 398665c5
+    (  0,  0) corner         read 0x204080 want 0x204080 ok
+    (479,271) corner         read 0x204080 want 0x204080 ok
+    (240,136) centre         read 0x204080 want 0x204080 ok
+STEP 23 reset_480x272 PASS Reset to another size
+--- step 24 present after reset
+    after_reset: 60 frames in 819.3 ms; frame ms min 1.071 median 12.294 p99 26.508 max 26.508; failures 0
+TIMING after_reset frames=60 total_ms=819.3 median_ms=12.294 p99_ms=26.508 max_ms=26.508
+STEP 24 present_after_reset PASS 60 frames
+STEP 25 present_vsync SKIP the window is hidden: under FIFO a hidden window gets no frames from the compositor, so Present would wait for ever (measured on Linux, weston)
+STEP 26 release PASS device references left 0
+RESULT PASS pass 22 fail 0 info 4 skip 1

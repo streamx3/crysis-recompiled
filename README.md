@@ -135,6 +135,9 @@ Runtime bake-off (AntiStatic against pcrecomp on ijl15.dll and a lifted Wine msv
 Proton: [docs/experiments/2026-12-proton-notes.md](docs/experiments/2026-12-proton-notes.md). Host test on an
 Apple Silicon Mac (memory layout, x87 and SSE under Rosetta 2, speed):
 [docs/experiments/2026-12-mac-test.md](docs/experiments/2026-12-mac-test.md).
+Plan for the build on an Apple Silicon Mac (x86-64 under Rosetta 2; nothing of it has run on a Mac yet), with
+its background documents, a graphics probe proven on Linux and the brief for the first session on the Mac:
+[docs/plans/2026-12-mac-plan.md](docs/plans/2026-12-mac-plan.md).
 
 ## Repository layout
 
@@ -154,6 +157,7 @@ Apple Silicon Mac (memory layout, x87 and SSE under Rosetta 2, speed):
     scripts/analysis/       API-coverage matchers and module/CRT header facts
     experiments/runtime-bakeoff/  host-side harnesses, shims and toolkit diffs of the runtime bake-off
     scripts/mac/            one-command host test for an Apple Silicon Mac (also runs on Linux)
+    scripts/mac/gfx/        graphics probe for the Mac (Vulkan capability dump, Direct3D 9 probe through DXVK)
     results/mac-test/       results of that test, one folder per run
     port/                   native Linux build of the 32-bit headless server: build config, toolkit diffs,
                             host code, scripts, test suites (see port/README.md); the native client in

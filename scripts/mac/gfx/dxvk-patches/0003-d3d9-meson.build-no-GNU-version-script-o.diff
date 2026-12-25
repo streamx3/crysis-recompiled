@@ -1,0 +1,16 @@
+# DXVK 3.1.1 (b1a1c99ab52b), Mac graphics probe patch 0003, UNTESTED on macOS (written and checked to apply on Linux).
+# d3d9/meson.build: no GNU --version-script on macOS (Apple's linker does not know it)
+# Apply in the DXVK source folder: git apply <this file>   (or: patch -p1 < <this file>)
+diff --git a/src/d3d9/meson.build b/src/d3d9/meson.build
+index 53d23a6..c66f86c 100755
+--- a/src/d3d9/meson.build
++++ b/src/d3d9/meson.build
+@@ -55,7 +55,7 @@ d3d9_src = [
+ d3d9_ld_args      = []
+ d3d9_link_depends = []
+ 
+-if platform != 'windows'
++if platform != 'windows' and host_machine.system() != 'darwin'
+   d3d9_ld_args      += [ '-Wl,--version-script', join_paths(meson.current_source_dir(), 'd3d9.sym') ]
+   d3d9_link_depends += files('d3d9.sym')
+ endif

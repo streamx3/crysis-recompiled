@@ -1,0 +1,15 @@
+# DXVK 3.1.1 (b1a1c99ab52b), Mac graphics probe patch 0002, UNTESTED on macOS (written and checked to apply on Linux).
+# util_math.h: include <cstddef> for size_t (libc++ does not bring it in)
+# Apply in the DXVK source folder: git apply <this file>   (or: patch -p1 < <this file>)
+diff --git a/src/util/util_math.h b/src/util/util_math.h
+index 9276d93..a712940 100755
+--- a/src/util/util_math.h
++++ b/src/util/util_math.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include <cmath>
++#include <cstddef>
+ 
+ namespace dxvk {
+   
